@@ -1,4 +1,5 @@
 import React from "react";
+import { MARKETING_ONLY, isAppLink, marketingAppUrl } from "../hosting";
 
 type Props = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   onNavigate: () => void;
@@ -11,11 +12,14 @@ export default function SiteLink({
   children,
   ...props
 }: Props) {
+  const externalApp = MARKETING_ONLY && isAppLink(props.href);
   return (
     <a
       {...props}
+      href={externalApp ? marketingAppUrl(props.href!) : props.href}
       onClick={(event) => {
         onClick?.(event);
+        if (externalApp) return;
         if (
           event.defaultPrevented ||
           event.button !== 0 ||

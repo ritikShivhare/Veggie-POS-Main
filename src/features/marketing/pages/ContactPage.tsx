@@ -1,4 +1,5 @@
 import SiteLink from "../components/SiteLink";
+import { MARKETING_ONLY, marketingAppUrl } from "../hosting";
 import React, { useState, useEffect, useRef } from "react";
 import { MarketingRoute, DemoRequest } from "../types";
 import {
@@ -93,10 +94,11 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
     const submittedDetails = { ...formData };
     setIsSubmitting(true);
     setSubmitError(null);
-    const timeout = window.setTimeout(() => request.abort(), 15_000);
+    const timeout = window.setTimeout(() => request.abort(), MARKETING_ONLY ? 75_000 : 15_000);
 
     try {
-      const res = await fetch("/api/leads/walkthrough", {
+      const res = await fetch(marketingAppUrl("/api/leads/walkthrough"), {
+        ...(MARKETING_ONLY ? { credentials: "omit" as const } : {}),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(submittedDetails),

@@ -1,4 +1,5 @@
 import {updateDocumentSeo} from "./seo";
+import { normalizeMarketingPath } from "./hosting";
 import React, { useState, useEffect } from "react";
 import { isMarketingRoute, type MarketingRoute } from "./types";
 import { MARKETING_GUIDES } from "../../../shared/marketing-guides";
@@ -29,14 +30,14 @@ export default function MarketingApp({
   onOpenSignup
 }: MarketingAppProps) {
   const [currentRoute, setCurrentRoute] = useState<MarketingRoute>(() => {
-    const path = typeof window === "undefined" ? initialRoute : window.location.pathname;
+    const path = typeof window === "undefined" ? initialRoute : normalizeMarketingPath(window.location.pathname);
     return isMarketingRoute(path) ? path : initialRoute;
   });
 
   useEffect(() => {
     const handlePopState = () => {
       updateDocumentSeo();
-      const path = window.location.pathname;
+      const path = normalizeMarketingPath(window.location.pathname);
       if (isMarketingRoute(path)) {
         setCurrentRoute(path);
       }

@@ -1,5 +1,6 @@
 import React from "react";
 import logo from "../../../assets/aatmyam-logo.webp";
+import { MARKETING_ONLY } from "../../marketing/hosting";
 
 export default function BrandLogo({ dark = false }: { dark?: boolean }) {
   return (
@@ -15,7 +16,7 @@ export default function BrandLogo({ dark = false }: { dark?: boolean }) {
         height="65"
         className="block w-[185px] h-[54px] sm:w-[222px] sm:h-[65px]"
       >
-        <image href={logo} width="2048" height="1143" />
+        <image href={MARKETING_ONLY ? "/aatmyam-logo.webp" : logo} width="2048" height="1143" />
       </svg>
     </span>
   );
