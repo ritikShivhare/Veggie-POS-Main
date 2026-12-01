@@ -1,9 +1,7 @@
 name: Aatmyam Marketing Preview Ping
 
 on:
-  schedule:
-    # Every five minutes, offset from the busy start of the hour.
-    - cron: '2-59/5 * * * *'
+  # Manual health checks only; no automatic keep-alive pings.
   workflow_dispatch:
 
 # Only a public, read-only health request is needed.
