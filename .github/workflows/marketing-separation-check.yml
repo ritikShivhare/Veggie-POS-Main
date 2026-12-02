@@ -1,14 +1,16 @@
 name: Marketing separation validation
 on:
   push:
-    branches: ["migration/marketing-separation"]
+    branches: ["migration/marketing-separation", "validation/marketing-separation"]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    env:
+      VITE_MARKETING_APP_ORIGIN: https://app.aatmyampos.in
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,3 +22,7 @@ jobs:
       - run: npm test
       - run: npm run build:app
       - run: npm run build:marketing
+      - name: Install temporary browser test dependency
+        run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-marketing-preview.mjs
