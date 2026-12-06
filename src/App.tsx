@@ -20,7 +20,7 @@ import SignupPage from "./features/shared/components/SignupPage";
 import LegalPage from "./features/shared/components/LegalPage";
 import MarketingApp from "./features/marketing/MarketingApp";
 import WebsiteStatistics from "./features/marketing/components/WebsiteStatistics";
-import AICopilot from "./features/copilot/AICopilot";
+import MarketingAssistant from "./features/marketing/components/MarketingAssistant";
 import BackgroundJobsDashboard from "./features/shared/components/BackgroundJobsDashboard";
 import NotificationCenter from "./features/shared/components/NotificationCenter";
 import EventDrivenDashboard from "./features/shared/components/EventDrivenDashboard";
@@ -218,6 +218,7 @@ function AppContent() {
 
   if (activeLegalPage) {
     return (
+      <>
       <LegalPage
         page={activeLegalPage}
         onBack={() => {
@@ -225,6 +226,8 @@ function AppContent() {
           setActiveLegalPage(null);
         }}
       />
+      {!currentStaff && <MarketingAssistant />}
+      </>
     );
   }
 
@@ -418,7 +421,7 @@ function AppContent() {
             window.history.pushState({}, "", "/signup");
           }}
         />
-        <AICopilot activeTenant={activeTenant} currentStaff={null} />
+        <MarketingAssistant />
       </>
     );
   }
