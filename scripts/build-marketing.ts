@@ -6,6 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { generatePublicDocuments } from "./seo-documents";
 import { PUBLIC_PAGES, APP_PATHS } from "../shared/marketing-seo";
+import { ANALYTICS_CONNECT_SOURCES, GOOGLE_TAG_ORIGIN } from "../shared/websiteAnalyticsConfig";
 
 const raw = process.env.VITE_MARKETING_APP_ORIGIN || "https://app.aatmyampos.in";
 const app = new URL(raw);
@@ -60,11 +61,17 @@ await generatePublicDocuments(directory, template, renderMarketingPage);
 await rm(templateFile);
 await copyFile("public/icon.svg", path.join(directory, "icon.svg"));
 await copyFile("src/assets/aatmyam-logo.webp", path.join(directory, "aatmyam-logo.webp"));
+await copyFile("public/restaurant-recipe-cost-template.csv", path.join(directory, "restaurant-recipe-cost-template.csv"));
 // Cloudflare Pages: only public documents and assets are published.
 await writeFile(path.join(directory, "_redirects"),
-  APP_PATHS.map(route => route + " " + appOrigin + route + " 302").join("\n") + "\n");
+  ["https://aatmyampos.in/* https://www.aatmyampos.in/:splat 301", ...APP_PATHS.flatMap(route => [route + " " + appOrigin + route + " 302", route + "/ " + appOrigin + route + " 302"])].join("\n") + "\n");
+await writeFile(path.join(directory, "_routes.json"), JSON.stringify({ version: 1, include: ["/api/leads/walkthrough", "/api/leads/walkthrough/"], exclude: [] }));
+// An installed worker on the former marketing/POS origin can retire itself.
+// Keep all local data and caches; never force open clients to navigate/reload.
+await writeFile(path.join(directory, "sw.js"), "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',event=>event.waitUntil(self.registration.unregister()));\n");
+const csp = ["default-src 'self'", "script-src 'self' " + GOOGLE_TAG_ORIGIN, "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "img-src 'self' data: https:", "font-src 'self' data: https://fonts.gstatic.com", "connect-src 'self' " + ANALYTICS_CONNECT_SOURCES.join(" "), "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'"].join("; ");
 await writeFile(path.join(directory, "_headers"),
-  "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n");
+  "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: " + csp + "\n/sw.js\n  Cache-Control: no-store\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n");
 await writeFile(path.join(directory, "404.html"),
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page not found</title><h1>Page not found</h1><a href="/">Return to Aatmyam POS</a></html>');
 for (const page of PUBLIC_PAGES) {

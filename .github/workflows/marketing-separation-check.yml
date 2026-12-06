@@ -1,5 +1,7 @@
 name: Marketing separation validation
 on:
+  pull_request:
+    branches: ["migration/marketing-separation"]
   push:
     branches: ["migration/marketing-separation"]
   workflow_dispatch:
