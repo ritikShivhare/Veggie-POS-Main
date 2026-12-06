@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import React from "react";
 import { createRoot } from "react-dom/client";
+import MarketingAssistant from "./features/marketing/components/MarketingAssistant";
 import MarketingApp from "./features/marketing/MarketingApp";
 import WebsiteStatisticsConsent from "./features/marketing/components/WebsiteStatisticsConsent";
 import LegalPage from "./features/shared/components/LegalPage";
@@ -38,6 +39,7 @@ const content = legalPages.includes(path)
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {content}
+    <MarketingAssistant />
     <WebsiteStatisticsConsent scopeAllowed={true} />
   </React.StrictMode>
 );
