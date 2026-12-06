@@ -1,25 +1,26 @@
-# Independent marketing hosting (migration branch)
+# Marketing website and POS hosting
 
-This branch is based on the last deployed Singapore commit 4f4b7fd09a8ffd45f3db2e2aa3c9af095a354132. It adds a separate public website build without replacing the existing full-stack POS build. No production deployment or domain change is performed by this branch.
+- Public website: `https://www.aatmyampos.in`, Cloudflare Pages project `aatmyam-website`.
+- Root domain: `https://aatmyampos.in`, redirects public pages to www.
+- POS/login/signup/terminal: `https://app.aatmyampos.in`, existing Render service.
+- Render integration branch and app runtime are not redeployed by a marketing cutover.
 
-## Marketing — Cloudflare Pages
-- Build: `npm ci --include=dev && npm run build:marketing`
-- Output: `dist/marketing/site` ONLY (never publish its parent, the SSR bundle, or the backend)
-- Node: 24
-- Public build variable: `VITE_MARKETING_APP_ORIGIN=https://app.aatmyampos.in` (default)
-- Custom domain after approval: www.aatmyampos.in, apex redirect to www.
-- Public pages, legal pages, canonical URLs, sitemap, robots, llms.txt, GA4 consent and branding retained.
-- Public pages do not load POS AppContext, the application service worker or POS private modules.
-- Login links point at the application origin. Direct login/signup/terminal paths redirect to the application. Guest AI Copilot is not mounted on the standalone marketing site; assess separate public chatbot requirements later.
-- Contact form posts only to the existing /api/leads/walkthrough endpoint on the app origin. It must receive a real server-confirmed lead ID. If the app is asleep/unavailable, submission may fail; it must not show false success. Configure production ALLOWED_ORIGINS for the exact marketing origin(s), including an approved preview origin only for testing. Do not broaden CORS to *.
-- Analytics remains opt-in and restricted to approved existing website hostnames, not arbitrary preview domains.
+## Independent build
 
-## Application — Render Singapore
-- Existing `npm run build` (or `npm run build:app`) and `npm start` remain unchanged. Existing app includes its legacy marketing fallback during the migration to avoid disrupting sessions/PWA.
-- Preserve Supabase and all current app secrets on Render; never copy server credentials to static hosting.
-- Before cutover: resolve Billing suspension, inspect custom domains, verify App URL, auth redirects, allowed origins, Cashfree callbacks, webhooks, backups and offline pending queues. Do not clear old browser storage. Existing users must sync and sign in on new origin.
-- Only after working preview and approval, configure app.aatmyampos.in, set app URL, test login/signup, KDS, cashier, billing, offline sync, webhooks and contact submission. Prevent duplicate indexable marketing pages on app host before public cutover (host-specific noindex/redirect policy to be validated); preserve old paths for rollback.
-- Do not retire old Ohio deployment without verifying dependencies. Scheduled five-minute ping remains removed on main.
+`npm run build:marketing` publishes only `dist/marketing/site`. No AppContext, POS modules, Supabase client, local order database, PWA registration or session-bootstrap request enters the public bundle. Ordinary marketing page visits do not contact Render. `_routes.json` invokes a Pages Function only for the enquiry endpoint.
 
-## Release gates
-Run npm ci, npm run lint, npm test, npm run build, npm run build:marketing. Preview the static output, verify every route including trailing-slash URLs and new-tab login, test cookie consent and no analytics before consent, verify no POS session/service worker/API traffic from public page visits, verify actual lead capture with CORS and server outage failure. Verify no private JS chunks or credentials in output. Require approval before production merge, deployment or DNS changes.
+Keep `VITE_MARKETING_APP_ORIGIN` as `https://app.aatmyampos.in` (the default). Old `/login`, `/signup` and `/terminal` links redirect there. Legacy restaurant/QR query parameters and auth fragments are moved to the app origin before rendering public content.
+
+The old www POS service worker is retired without deleting browser storage, caches or local orders. Existing www users may need to sign in again on the app subdomain. Confirm all old-device pending/offline work is synchronized before the domain cutover; browser-local data does not move between origins.
+
+## Demo enquiries
+
+The browser sends its form to the same-origin `/api/leads/walkthrough`. The narrowly scoped Pages Function forwards only form fields to the existing Render endpoint. It does not forward cookies, authorization, tenant/session headers or allow arbitrary upstream URLs. Only Render's confirmed success with a lead ID is shown as a saved request. Requests are not retried automatically. HTML pages/assets are static; only actual enquiry submission adds Render work.
+
+GET/private lead-list access is not exposed by this Function. There are no server credentials, database secrets, direct client database writes, or automatic visitor counters in the marketing deployment.
+
+## Cutover and rollback
+
+Run typecheck, focused enquiry/privacy/link tests, full tests and both app/marketing builds. Verify a Pages branch preview before changing custom domains or DNS. After attaching both marketing domains to Pages, point only the root/www DNS records to `aatmyam-website.pages.dev`. Leave the app CNAME and Render service unchanged. Verify HTTPS, canonical URLs, all public pages, login redirects, consent/refusal and one clearly labelled end-to-end test enquiry. Record that test's ID and leave real enquiries untouched.
+
+Before DNS changes, retain the original root A (`216.24.57.1`) and www CNAME (`aatmyam-marketing-preview.onrender.com`), including proxy/TTL settings, in the task's external rollback evidence. A rollback restores those two records and the former Pages production deployment; do not delete app data or change Render environment variables.
