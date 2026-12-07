@@ -41,23 +41,23 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
   const faqs = [
     {
       q: "How is the listed price billed?",
-      a: `Pro ₹${PLAN_LIMITS.pro.price.toLocaleString("en-IN")} and Elite ₹${PLAN_LIMITS.enterprise.price.toLocaleString("en-IN")} are all-inclusive prices for a 30-day subscription. Eligible restaurants can start a one-time 14-day trial with Owner + 10 staff, 250 orders, full inventory and 5 successful AI reports/day on a configured provider.`
+      a: `Pro ₹${PLAN_LIMITS.pro.price.toLocaleString("en-IN")} and Elite ₹${PLAN_LIMITS.enterprise.price.toLocaleString("en-IN")} are all-inclusive prices for a 30-day subscription. Eligible restaurants can start a one-time 14-day trial with Owner + 10 staff, 250 orders, full inventory and 5 successful AI reports/day once AI reports are set up for your account.`
     },
     {
-      q: "What counts toward the order allowance?",
-      a: `Every new order you create counts towards your 30-day allowance, even if it has not been paid. Pro includes ${PLAN_LIMITS.pro.monthlyOrders} orders. At 20 new orders a day, you would create 600 in 30 days, which exceeds that allowance. Check Billing for your usage and period dates before a busy service. New orders can be blocked once the allowance is reached.`
+      q: "Which orders count towards my plan limit?",
+      a: `Every new order you create counts towards your 30-day order limit, even if it has not been paid. Pro includes ${PLAN_LIMITS.pro.monthlyOrders} orders. At 20 new orders a day, you would create 600 in 30 days, which is over that limit. Check Billing for your usage and period dates before a busy service. New orders can be blocked once you reach the limit.`
     },
     {
       q: "Does a UPI QR automatically verify a customer payment?",
       a: "Add your restaurant’s UPI ID to show a QR for the bill amount. After the guest pays, check your restaurant’s bank or payment app, then mark the bill paid. Scanning the QR alone does not confirm payment. Paying for an Aatmyam Pos subscription is separate from collecting a guest’s bill."
     },
     {
-      q: "Do I need to buy expensive proprietary hardware from you?",
-      a: "Aatmyam Pos is a web app. Request a walkthrough so we can discuss your device and printer setup."
+      q: "Do I need to buy devices or printers from you?",
+      a: "Aatmyam Pos is a web app. Request a demo so we can discuss your device and printer setup."
     },
     {
       q: "How do I get started?",
-      a: "Request a product walkthrough to discuss your menu, device setup, and the current early-access process."
+      a: "Request a demo to discuss your menu, devices and how to get started during early access."
     },
     {
       q: "How can I change plans?",
@@ -78,14 +78,14 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
           <div className="max-w-3xl mx-auto space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EBF2E4] border border-[#D5E3C8] text-xs font-mono font-bold text-[#567234]">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>TRANSPARENT HOSPITALITY PRICING</span>
+              <span>PLANS AND PRICES</span>
             </div>
             <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#181A18] leading-[1.12]">
               Simple, honest pricing. <br />
               <span className="text-[#6E8F45] italic">One outlet per plan.</span>
             </h1>
             <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
-              Aatmyam Pos is in early access. Choose a plan for your restaurant outlet and review the staff and order allowances below. Each subscription period is 30 days.
+              Aatmyam Pos is in early access. Choose a plan for your restaurant outlet and check the staff and order limits below. Each subscription period is 30 days.
             </p>
 
             <div className="pt-4 text-xs font-mono text-[#787F74]">
@@ -149,7 +149,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
                           plan.popular ? "text-[#84A955]" : "text-[#567234]"
                         }`}
                       >
-                        All-inclusive • 30-day cycle
+                        All charges included • 30 days
                       </p>
                     </div>
 
@@ -194,7 +194,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
             })}
           </div>
           <p className="mt-8 text-sm text-[#5A6056] leading-relaxed">
-            Up to 5 completed AI reports a day once AI reports are available on your account. The daily allowance resets at midnight, India time.
+            Up to 5 completed AI reports a day once AI reports are available on your account. The daily limit resets at midnight, India time.
           </p>
 
         </div>
@@ -256,7 +256,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
               href="/contact" onNavigate={() => onNavigate("/contact")}
               className="inline-flex items-center justify-center mt-2 text-xs font-bold text-[#6E8F45] hover:underline cursor-pointer"
             >
-              Discuss your single-outlet requirements →
+              Discuss the setup for your outlet →
             </SiteLink>
           </div>
 

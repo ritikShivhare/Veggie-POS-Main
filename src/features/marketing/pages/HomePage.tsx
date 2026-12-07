@@ -42,7 +42,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
     },
     {
       id: "02",
-      station: "Kitchen Pass",
+      station: "Kitchen",
       title: "Kitchen Order Status",
       metric: "Kitchen order status",
       description:
@@ -52,8 +52,8 @@ export default function HomePage({ onNavigate }: HomePageProps) {
     },
     {
       id: "03",
-      station: "Pantry & Stock",
-      title: "Recipe-Linked Inventory",
+      station: "Ingredients and stock",
+      title: "Recipe and stock tracking",
       metric: "Recipe stock tracking",
       description:
         "Add the ingredients and quantities for each dish so you can follow stock use as orders are taken.",
@@ -99,7 +99,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
 
               {/* Editorial Subhead */}
               <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed max-w-2xl">
-                Manage billing, kitchen tickets, recipe-linked inventory and staff permissions in one browser-based workspace.
+                Take orders, prepare bills, update kitchen tickets and check ingredient stock in your web browser.
                 Aatmyam Pos currently supports one outlet per restaurant and is available in early access.
               </p>
 
@@ -119,13 +119,13 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                   id="hero-explore-product-btn"
                   className="inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold text-[#181A18] bg-[#F4F0E8] hover:bg-[#EAE5DA] rounded-xl transition-all duration-150 border border-[#EAE5DA] cursor-pointer"
                 >
-                  <span>Explore Core Features</span>
+                  <span>See features</span>
                   <ArrowRight className="w-4 h-4 text-[#6E8F45]" />
                 </SiteLink>
               </div>
 
               <div className="pt-4 border-t border-[#EAE5DA] text-xs text-[#787F74]">
-                Peak service, without the scramble. Review the current early-access product in a walkthrough.
+                See how the current early-access app works with your restaurant’s menu and devices.
               </div>
             </div>
 
@@ -139,7 +139,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                     <span className="w-3 h-3 rounded-full bg-[#E57373]/80"></span>
                     <span className="w-3 h-3 rounded-full bg-[#FFD54F]/80"></span>
                     <span className="w-3 h-3 rounded-full bg-[#81C784]/80"></span>
-                    <span className="text-[11px] font-mono text-[#A6AEA0] ml-2">Illustrative product preview</span>
+                    <span className="text-[11px] font-mono text-[#A6AEA0] ml-2">Example screens</span>
                   </div>
                   <span className="text-[10px] font-mono bg-[#242823] px-2 py-0.5 rounded text-[#6E8F45] border border-[#2E332D]">
                     Sample outlet • Demo data
@@ -290,7 +290,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                       </div>
                       <div className="p-2 bg-[#181A18] rounded border border-[#2E332D]">
                         <p className="text-[#A6AEA0] text-[10px]">Recorded Cash Sales</p>
-                        <p className="text-sm font-bold text-[#84A955]">₹14,200 (Exact)</p>
+                        <p className="text-sm font-bold text-[#84A955]">₹14,200</p>
                       </div>
                     </div>
                     <p className="text-[10px] text-[#A6AEA0]">Cancelling a bill requires an authorised Manager or Owner’s 4–6 digit PIN.</p>
@@ -323,7 +323,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
               From taking the order to checking the day’s work
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-[#181A18] tracking-tight">
-              One order. A clear handoff for each team.
+              Follow each order from the counter to the kitchen.
             </h2>
             <p className="text-sm text-[#5A6056]">
               Take the order, follow its progress in the kitchen, check ingredient use and choose what each staff member can do.
@@ -400,10 +400,10 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="space-y-3 max-w-xl">
               <span className="text-xs font-mono uppercase tracking-widest text-[#567234] font-bold">
-                Operational Craft
+                Everyday restaurant work
               </span>
               <h2 className="font-serif text-3xl sm:text-4xl text-[#181A18] tracking-tight">
-                Designed for the heat of the floor, not a boardroom slide deck.
+                Designed for everyday restaurant work.
               </h2>
             </div>
             <SiteLink
@@ -423,7 +423,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                 <Zap className="w-6 h-6" />
               </div>
               <h3 className="font-serif text-xl font-bold text-[#181A18]">
-                Order Entry & Payment Records
+                Orders and payments
               </h3>
               <p className="text-xs text-[#5A6056] leading-relaxed">
                 Enter the items ordered and record payment by Cash or UPI. Add your restaurant’s UPI ID to show a QR for the bill amount. Staff must check that the money has arrived before marking a UPI bill paid.
@@ -431,7 +431,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
               <ul className="space-y-2 text-xs text-[#1C1E1B] pt-2 border-t border-[#EAE5DA]">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#6E8F45]" />
-                  <span>Staff access on configured devices</span>
+                  <span>Staff sign-in on the devices you set up</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#6E8F45]" />
@@ -498,13 +498,13 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             <div className="space-y-4 max-w-2xl">
               <div className="inline-flex items-center gap-2 text-xs font-mono text-[#84A955]">
                 <Store className="w-4 h-4" />
-                <span>FORMAT COMPATIBILITY</span>
+                <span>FOR YOUR RESTAURANT</span>
               </div>
               <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-[#FBF9F5]">
-                Workflows for independent restaurants, cafés and counters.
+                For restaurants, cafés and counter service.
               </h2>
               <p className="text-sm text-[#A6AEA0] leading-relaxed">
-                Explore table, counter, café and kitchen workflows for one restaurant outlet.
+                See how ordering, kitchen tickets and billing work for your restaurant type. Each account covers one outlet.
               </p>
             </div>
 
@@ -531,7 +531,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
       <section className="py-20 text-center">
         <div className="max-w-3xl mx-auto px-4 space-y-6">
           <h2 className="font-serif text-3xl sm:text-4xl text-[#181A18] tracking-tight">
-            Ready to bring calm and control to your kitchen floor?
+            See how Aatmyam Pos works for your restaurant.
           </h2>
           <p className="text-sm text-[#5A6056] leading-relaxed">
             Bring your menu, recipes and the devices you plan to use to a 15-minute demo. See how orders, kitchen tickets, bills and stock work for one outlet during early access.
@@ -541,13 +541,13 @@ export default function HomePage({ onNavigate }: HomePageProps) {
               href="/contact" onNavigate={() => onNavigate("/contact")}
               className="inline-flex items-center justify-center px-7 py-3.5 text-sm font-bold text-[#FBF9F5] bg-[#181A18] hover:bg-[#6E8F45] rounded-xl transition duration-200 shadow-md cursor-pointer border border-[#2E332D]"
             >
-              Schedule Your Walkthrough
+              Request a demo
             </SiteLink>
             <SiteLink
               href="/pricing" onNavigate={() => onNavigate("/pricing")}
               className="inline-flex items-center justify-center px-6 py-3.5 text-sm font-bold text-[#181A18] bg-[#F4F0E8] hover:bg-[#EAE5DA] rounded-xl border border-[#EAE5DA] transition cursor-pointer"
             >
-              Review Transparent Pricing
+              View plans and prices
             </SiteLink>
           </div>
         </div>

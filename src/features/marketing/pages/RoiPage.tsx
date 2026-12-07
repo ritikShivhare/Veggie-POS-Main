@@ -64,8 +64,8 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
               <span className="text-[#D97706] italic">Try your own figures.</span>
             </h1>
             <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
-              In food service, profit isn’t just made on the menu price—it’s protected in the kitchen and at the register.
-              Use this scenario calculator with your own estimates. It does not predict or guarantee savings from Aatmyam Pos.
+              Cash losses and wasted ingredients can affect your restaurant’s costs.
+              Enter your own estimates to explore possible savings. This calculator does not predict or guarantee savings from Aatmyam Pos.
             </p>
           </div>
         </div>
@@ -89,7 +89,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
                   className="text-xs font-mono text-[#5A6056] hover:text-[#181A18] flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>Reset Defaults</span>
+                  <span>Reset example figures</span>
                 </button>
               </div>
 
@@ -117,7 +117,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
                 </div>
               </div>
 
-              <p className="text-[11px] text-[#787F74]">This model is for one outlet. Enter assumptions that match your own records.</p>
+              <p className="text-[11px] text-[#787F74]">This calculator is for one outlet. Use estimates based on your own records.</p>
 
               {/* Slider 2: Cash & Pilferage Leakage Rate */}
               <div className="space-y-2">
@@ -171,7 +171,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
               <div className="p-3 bg-[#FBF9F5] rounded-xl border border-[#EAE5DA] flex items-start gap-2 text-[11px] text-[#787F74]">
                 <Info className="w-4 h-4 text-[#6E8F45] shrink-0 mt-0.5" />
                 <span>
-                  This is a planning example using your figures. It assumes the full cash loss and ingredient waste you enter could be recovered, then subtracts the Pro plan price. Actual savings may be lower. This is (hypothetical calculations from the values you enter.) not your restaurant’s profit or a promise of savings.
+                  This example assumes that all the cash loss and ingredient waste you enter could be recovered, then subtracts the Pro plan price. Actual savings may be lower. It is an estimate, not your restaurant’s profit or a promise of savings.
                 </span>
               </div>
 
@@ -183,7 +183,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
               <div className="flex items-center justify-between pb-4 border-b border-[#2E332D]">
                 <div>
                   <span className="text-xs font-mono text-[#84A955] uppercase font-bold">
-                    YOUR SCENARIO ESTIMATE
+                    YOUR ESTIMATE
                   </span>
                   <h3 className="font-serif text-2xl font-bold text-[#FBF9F5]">
                     Estimate after the Pro plan price
@@ -257,7 +257,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
                   href="/contact" onNavigate={() => onNavigate("/contact")}
                   className="w-full py-3.5 text-xs font-bold text-[#181A18] bg-[#FBF9F5] hover:bg-[#6E8F45] hover:text-[#FBF9F5] rounded-xl transition duration-150 flex items-center justify-center gap-2 shadow-md cursor-pointer"
                 >
-                  <span>Discuss this scenario</span>
+                  <span>Discuss this estimate</span>
                   <ArrowRight className="w-4 h-4" />
                 </SiteLink>
               </div>
@@ -274,10 +274,10 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-mono uppercase tracking-widest text-[#567234] font-bold">
-              Operational factors to review
+              Costs and daily work to review
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-[#181A18] tracking-tight">
-              Restaurant costs and workflows vary.
+              Every restaurant has different costs and ways of working.
             </h2>
           </div>
 
@@ -293,7 +293,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
 
             <div className="bg-[#F4F0E8] p-6 rounded-2xl border border-[#EAE5DA] space-y-3">
               <h3 className="font-serif text-lg font-bold text-[#181A18]">
-                2. Over-portioning in the Kitchen
+                2. Serving more than the recipe quantity
               </h3>
               <p className="text-xs text-[#5A6056] leading-relaxed">
                 Recipe records can help teams track ingredient quantities and compare them with stock on hand.
@@ -305,7 +305,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
                 3. Delays between ordering and payment
               </h3>
               <p className="text-xs text-[#5A6056] leading-relaxed">
-                Order and payment steps can affect service flow. Review them with staff to identify where a clearer workflow may help.
+                Review how staff take orders and collect payment. Check where clearer steps could help the team.
               </p>
             </div>
           </div>

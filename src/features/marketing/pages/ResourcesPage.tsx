@@ -45,7 +45,7 @@ export default function ResourcesPage({ onNavigate }: ResourcesPageProps) {
               <span className="text-[#6E8F45] italic">and simple cost examples.</span>
             </h1>
             <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
-              Practical guides, worked examples and setup checklists for independent restaurant and café owners. Examples are illustrative; use your own operating records.
+              Guides, examples and setup checklists for restaurant and café owners. The examples use sample figures; replace them with your own restaurant records.
             </p>
           </div>
         </div>
@@ -106,7 +106,7 @@ export default function ResourcesPage({ onNavigate }: ResourcesPageProps) {
 
                   <div className="p-3 bg-[#FBF9F5] rounded-xl border border-[#EAE5DA]">
                     <p className="text-[10px] font-mono uppercase text-[#787F74] font-bold">
-                      Key Takeaway:
+                      Main point:
                     </p>
                     <p className="text-xs text-[#181A18] font-semibold mt-0.5">
                       {article.takeaway}
