@@ -56,7 +56,7 @@ export default function MarketingFooter({
               onNavigate={() => handleNav("/contact")}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#6E8F45] hover:bg-[#567234] text-xs font-bold text-[#FBF9F5] transition cursor-pointer"
             >
-              <span>Schedule Walkthrough</span>
+              <span>Request a demo</span>
             </SiteLink>
           </div>
         </div>
@@ -72,11 +72,11 @@ export default function MarketingFooter({
             <div className="pt-2 flex items-center gap-4 text-xs font-mono text-[#787F74]">
               <span className="flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#6E8F45]" />
-                Role-based access
+                Choose staff access
               </span>
               <span className="flex items-center gap-1">
                 <Lock className="w-3.5 h-3.5 text-[#6E8F45]" />
-                Browser-based POS
+                POS in your web browser
               </span>
             </div>
           </div>
@@ -141,7 +141,7 @@ export default function MarketingFooter({
                   onNavigate={() => handleNav("/solutions")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
-                  Fine & Casual Dine
+                  Table-service restaurants
                 </SiteLink>
               </li>
               <li>
@@ -149,7 +149,7 @@ export default function MarketingFooter({
                   onNavigate={() => handleNav("/solutions")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
-                  QSR & Counter Service
+                  Quick-service restaurants and counters
                 </SiteLink>
               </li>
               <li>
@@ -157,7 +157,7 @@ export default function MarketingFooter({
                   onNavigate={() => handleNav("/solutions/cafes")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
-                  Café & Artisanal Bakery
+                  Cafés and bakeries
                 </SiteLink>
               </li>
               <li>
@@ -206,7 +206,7 @@ export default function MarketingFooter({
                   onNavigate={() => handleNav("/contact")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
-                  Book Walkthrough
+                  Book a demo
                 </SiteLink>
               </li>
               <li>
@@ -239,7 +239,7 @@ export default function MarketingFooter({
 
         {/* Bottom Strip */}
         <div className="pt-8 border-t border-[#2E332D] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#787F74]">
-          <p>© {new Date().getFullYear()} Aatmyam Pos. Designed for hospitality craft & operational calm.</p>
+          <p>© {new Date().getFullYear()} Aatmyam Pos. For everyday restaurant work.</p>
           <div className="flex items-center gap-6">
             <SiteLink href="/login"
               onNavigate={onOpenLogin}
