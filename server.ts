@@ -166,6 +166,9 @@ app.get("/api/health", async (_req,res)=>{
   try {
     const db=Database.getInstance(),client=db.getSupabaseClient();
     if(db.isDatabaseStopped() || (!client && isProductionEnv)) throw new Error("Database not ready");
+    if (process.env.PAUSE_BANDWIDTH_CHECKS === "true") {
+      return res.json({status:"ok",schemaCheck:"paused",commit:process.env.RENDER_GIT_COMMIT || null});
+    }
     if(client) {const {data,error}=await client.rpc("deployment_schema_version");if(error || Number(data)<9) throw new Error("Schema not ready");}
     res.json({status:"ok",database:client?"connected":"development",schemaVersion:9,commit:process.env.RENDER_GIT_COMMIT || process.env.COMMIT_SHA || null,time:new Date().toISOString()});
   }catch {res.status(503).json({status:"not_ready",message:"Database connection or migrations require attention."});}
