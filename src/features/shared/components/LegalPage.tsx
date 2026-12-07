@@ -83,7 +83,7 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-slate-900 tracking-tight">3. User Responsibilities & Operational Use</h3>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">3. Your responsibilities</h3>
                 <p>
                   You agree to use Aatmyam Pos only for lawful commercial restaurant operations.
                 </p>
@@ -114,9 +114,9 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-slate-900 tracking-tight">5. Limitation of Liability</h3>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">5. Service availability and responsibility</h3>
                 <p>
-                  Aatmyam Pos is provided “as is” and “as available”. We do not promise uninterrupted service, and short maintenance periods may occur. Aatmyam Pos is not liable for indirect, incidental or consequential losses arising from restaurant downtime or ingredient stock discrepancies.
+                  Aatmyam Pos is provided “as is” and “as available”. We do not promise uninterrupted service, and short maintenance periods may occur. Aatmyam Pos is not liable for indirect, incidental or consequential losses arising from restaurant downtime or differences in ingredient stock records.
                 </p>
               </section>
             </div>
@@ -125,16 +125,16 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
           {page === "privacy" && (
             <div className="space-y-6">
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-slate-900 tracking-tight">1. Scope of Privacy Policy</h3>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">1. What this policy covers</h3>
                 <p>
-                  This Privacy Policy details how Aatmyam Pos collects, utilizes, and secures data related to your restaurant operations. Your privacy is paramount, and we deploy multi-tenant segmentation to ensure that other business establishments cannot view or query your operational data.
+                  This policy explains how Aatmyam Pos collects, uses and protects your restaurant’s information. Each restaurant’s records are kept separate from other restaurant accounts.
                 </p>
               </section>
 
               <section className="space-y-2">
                 <h3 className="text-base font-bold text-slate-900 tracking-tight">2. Information We Collect</h3>
                 <p>
-                  To deliver real-time operational benefits, we collect and store:
+                  To provide the service, we collect and store:
                 </p>
                 <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
                   <li><b>Restaurant details:</b> restaurant name, email address, area and registered Owner’s name.</li>
@@ -146,9 +146,9 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-slate-900 tracking-tight">3. How Your Data is Isolated & Shared</h3>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">3. Who handles your information</h3>
                 <p>
-                  Restaurant access is checked by the application server. Hosting and database providers process stored records; configured email services send verification messages. If enabled, AI providers process submitted chat or report data. Contact the service operator for information about the providers enabled for your account.
+                  We check who can access each restaurant’s account. Services that help us run Aatmyam Pos, store records and send sign-in emails handle the information needed for those tasks. If an AI feature is enabled, the service used for that feature processes the information submitted for a chat or report. Contact us to ask which services are used for your account.
                 </p>
               </section>
 
@@ -174,9 +174,9 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-slate-900 tracking-tight">5. Security Standards</h3>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">5. Protecting your account</h3>
                 <p>
-                  We protect restaurant accounts with sign-in checks, staff permissions and separate access for each restaurant. These safeguards are intended to prevent unauthorised access or information being shown to the wrong restaurant.
+                  We protect restaurant accounts with sign-in checks, staff permissions and separate access for each restaurant. These checks help prevent people from opening records they are not allowed to see.
                 </p>
               </section>
               <section className="space-y-2">
@@ -193,18 +193,18 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
               <section className="space-y-2">
                 <h3 className="text-base font-bold text-slate-900 tracking-tight">1. Your 30-day subscription</h3>
                 <p>
-                  Each paid plan covers one outlet for 30 days. Paid access starts after your payment is confirmed. In Billing, you can check your plan, order allowance, subscription dates and expiry.
+                  Each paid plan covers one outlet for 30 days. Paid access starts after your payment is confirmed. In Billing, you can check your plan, order limit, plan dates and expiry.
                 </p>
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-slate-900 tracking-tight">2. Refund Terms & 3-Day Guarantee</h3>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">2. Refund requests within 3 days</h3>
                 <p>
                   If Aatmyam Pos does not suit your restaurant’s billing needs, or a problem with the app affects its use, you may request a refund under the conditions below.
                 </p>
                 <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
                   <li><b>Guarantee Window:</b> Refund requests must be raised with the service operator within <b>3 calendar days</b> of your initial paid activation.</li>
-                  <li><b>Proof of Operational Incompatibility:</b> A brief explanation of the incompatibility helps us continuously refine our features.</li>
+                  <li><b>Explain the problem:</b> Briefly explain why the app does not fit your restaurant’s billing needs or what problem affected its use.</li>
                   <li><b>Processing:</b> Approved refunds will be processed back to the original UPI, card, or banking payment source within 5 to 7 business days.</li>
                 </ul>
               </section>
@@ -222,7 +222,7 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-base font-bold text-slate-900 tracking-tight">4. Exceptional Circumstances</h3>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">4. When refunds are not available</h3>
                 <p>
                   Refunds are not granted for subscription periods that have already been fully used, or where misuse, such as trying to bypass account access restrictions, is identified.
                 </p>

@@ -104,7 +104,7 @@ export default function MarketingNav({
               id="nav-book-demo-btn"
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-[#FBF9F5] bg-[#181A18] hover:bg-[#6E8F45] rounded-xl transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer border border-[#2E332D]"
             >
-              <span>Book Walkthrough</span>
+              <span>Book a demo</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </SiteLink>
           </div>
@@ -161,14 +161,14 @@ export default function MarketingNav({
               }}
               className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#181A18] bg-[#F4F0E8] rounded-xl border border-[#EAE5DA]"
             >
-              <span>Sign In / Store Portal</span>
+              <span>Sign In</span>
             </SiteLink>
 
             <SiteLink href="/contact"
               onNavigate={() => handleLinkClick("/contact")}
               className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#FBF9F5] bg-[#181A18] rounded-xl border border-[#2E332D]"
             >
-              <span>Book a 15-Min Walkthrough</span>
+              <span>Book a 15-minute demo</span>
               <ArrowRight className="w-4 h-4" />
             </SiteLink>
           </div>

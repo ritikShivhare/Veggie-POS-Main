@@ -30,15 +30,15 @@ export default function GuidePage({ guide, onNavigate }: Props) {
       </section>
       <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-12">
         <div className="p-5 bg-[#EBF2E4] border border-[#D5E3C8] rounded-2xl text-sm text-[#2E4A1C] leading-relaxed">
-          <p className="font-mono text-xs font-bold mb-2">KEY TAKEAWAY</p><p>{guide.takeaway}</p>
+          <p className="font-mono text-xs font-bold mb-2">MAIN POINT</p><p>{guide.takeaway}</p>
         </div>
         {guide.path === "/resources/restaurant-pos-cost-guide" && (
           <section className="space-y-4" aria-labelledby="published-plan-prices">
             <h2 id="published-plan-prices" className="font-serif text-2xl sm:text-3xl text-[#181A18]">Published Aatmyam plans for one outlet</h2>
             <div className="overflow-x-auto rounded-2xl border border-[#EAE5DA]">
               <table className="w-full text-left text-xs sm:text-sm">
-                <caption className="sr-only">Software prices and allowances per 30-day cycle</caption>
-                <thead className="bg-[#F4F0E8]"><tr>{["Plan", "Price / 30 days", "Active staff", "Order allowance"].map(label => <th key={label} scope="col" className="px-4 py-3 font-bold">{label}</th>)}</tr></thead>
+                <caption className="sr-only">Software prices and limits for each 30-day period</caption>
+                <thead className="bg-[#F4F0E8]"><tr>{["Plan", "Price / 30 days", "Active staff", "Order limit"].map(label => <th key={label} scope="col" className="px-4 py-3 font-bold">{label}</th>)}</tr></thead>
                 <tbody>{Object.values(PLAN_LIMITS).map(plan => <tr key={plan.label} className="border-t border-[#EAE5DA]">
                   <th scope="row" className="px-4 py-3 font-semibold">{plan.label}</th>
                   <td className="px-4 py-3">₹{plan.price.toLocaleString("en-IN")}</td>
@@ -68,8 +68,8 @@ export default function GuidePage({ guide, onNavigate }: Props) {
         ))}
         {guide.path === "/resources/restaurant-food-cost-calculation" && <div className="p-6 rounded-2xl bg-[#F4F0E8] border border-[#EAE5DA] space-y-3">
           <h2 className="font-serif text-2xl text-[#181A18]">Try the example in a spreadsheet</h2>
-          <p className="text-sm text-[#5A6056] leading-relaxed">Download an editable CSV with the illustrative inputs above and serving-cost formulas. Replace the sample prices and quantities with your records.</p>
-          <a href="/restaurant-recipe-cost-template.csv" download className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#181A18] text-[#FBF9F5] text-sm font-bold"><Download className="w-4 h-4" />Download recipe-cost CSV</a>
+          <p className="text-sm text-[#5A6056] leading-relaxed">Download an editable sheet with the example figures and cost formulas. Open it in a spreadsheet app and replace the sample prices and quantities with your own.</p>
+          <a href="/restaurant-recipe-cost-template.csv" download className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#181A18] text-[#FBF9F5] text-sm font-bold"><Download className="w-4 h-4" />Download recipe-cost sheet</a>
         </div>}
         <section className="pt-8 border-t border-[#EAE5DA] space-y-4">
           <h2 className="font-serif text-2xl text-[#181A18]">Continue reading</h2>
@@ -79,9 +79,9 @@ export default function GuidePage({ guide, onNavigate }: Props) {
           })}</ul>
         </section>
         <div className="p-6 sm:p-8 bg-[#181A18] rounded-3xl border border-[#2E332D] text-[#FBF9F5] space-y-4">
-          <h2 className="font-serif text-2xl">See the current workflow for your outlet</h2>
-          <p className="text-sm text-[#A6AEA0] leading-relaxed">Aatmyam Pos is in early access. Bring your menu, order volume and device requirements to a walkthrough so you can check product fit.</p>
-          <SiteLink href="/contact" onNavigate={() => onNavigate("/contact")} className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#6E8F45] text-[#FBF9F5] text-sm font-bold">Book a walkthrough<ArrowRight className="w-4 h-4" /></SiteLink>
+          <h2 className="font-serif text-2xl">See how it works for your outlet</h2>
+          <p className="text-sm text-[#A6AEA0] leading-relaxed">Aatmyam Pos is in early access. Bring your menu, expected order count and device details to a demo so you can check whether the app fits your restaurant.</p>
+          <SiteLink href="/contact" onNavigate={() => onNavigate("/contact")} className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#6E8F45] text-[#FBF9F5] text-sm font-bold">Book a demo<ArrowRight className="w-4 h-4" /></SiteLink>
         </div>
       </article>
     </div>

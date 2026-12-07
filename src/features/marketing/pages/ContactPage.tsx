@@ -119,7 +119,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
       } catch (storageErr) {}
     } catch {
       if (activeRequest.current !== request) return;
-      setSubmitError("We couldn't confirm your walkthrough request. Your details are still here. Please try again.");
+      setSubmitError("We couldn't confirm your demo request. Your details are still here. Please try again.");
     } finally {
       window.clearTimeout(timeout);
       if (activeRequest.current === request) {
@@ -143,15 +143,15 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
   const checklistItems = [
     {
       title: "Review the current product",
-      desc: "See the available order, kitchen, inventory, and staff workflows."
+      desc: "See how orders, kitchen tickets, stock and staff access work."
     },
     {
       title: "Discuss your device setup",
-      desc: "Share the devices and printers you use so we can discuss compatibility."
+      desc: "Tell us which devices and printers you use so we can check the setup."
     },
     {
-      title: "Talk through your restaurant workflow",
-      desc: "We can review your menu, staff roles, and kitchen process together."
+      title: "Discuss your daily restaurant work",
+      desc: "We can look at your menu, staff access and how orders reach the kitchen."
     },
     {
       title: "Discuss early-access setup",
@@ -168,14 +168,14 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
           <div className="max-w-3xl space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EBF2E4] border border-[#D5E3C8] text-xs font-mono font-bold text-[#567234]">
               <Calendar className="w-3.5 h-3.5" />
-              <span>SCHEDULE AN OPERATIONAL WALKTHROUGH</span>
+              <span>REQUEST A RESTAURANT DEMO</span>
             </div>
             <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#181A18] leading-[1.12]">
               Book a 15-minute <br />
-              <span className="text-[#6E8F45] italic">live walkthrough.</span>
+              <span className="text-[#6E8F45] italic">live demo.</span>
             </h1>
             <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
-              Request a walkthrough of the current order, kitchen, inventory and staff workflows. Bring your menu and device requirements so we can discuss the early-access setup for one outlet.
+              See how orders, kitchen tickets, stock and staff access work. Bring your menu and device details so we can discuss the early-access setup for one outlet.
             </p>
           </div>
         </div>
@@ -197,7 +197,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                   </div>
                   <div className="space-y-2">
                     <h2 className="font-serif text-3xl font-bold text-[#181A18]">
-                      Walkthrough Request Received
+                      Demo request received
                     </h2>
                     <p className="text-sm text-[#5A6056] max-w-md mx-auto leading-relaxed">
                       Thank you, <span className="font-bold text-[#181A18]">{formData.fullName}</span>. We received your request to discuss Aatmyam Pos for <span className="font-bold text-[#181A18]">{formData.restaurantName}</span>.
@@ -222,11 +222,11 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     </p>
                     <p className="flex items-center gap-2 font-mono">
                       <Calendar className="w-3.5 h-3.5 text-[#6E8F45] shrink-0" />
-                      <span>Preferred Slot: <strong className="text-[#181A18]">{formData.preferredDate || "Upcoming"} ({formData.preferredTime.toUpperCase()})</strong></span>
+                      <span>Preferred date and time: <strong className="text-[#181A18]">{formData.preferredDate || "Upcoming"} ({formData.preferredTime.toUpperCase()})</strong></span>
                     </p>
                     <p className="flex items-center gap-2 font-mono">
                       <Building className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <span>Format & Outlets: <strong className="text-[#181A18]">{formData.format} • {formData.outletCount} Outlet(s)</strong></span>
+                      <span>Restaurant type and outlets: <strong className="text-[#181A18]">{formData.format} • {formData.outletCount} Outlet(s)</strong></span>
                     </p>
                   </div>
 
@@ -237,7 +237,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                       className="px-5 py-3 text-xs font-bold text-[#181A18] bg-[#FBF9F5] hover:bg-[#EAE5DA] rounded-xl border border-[#EAE5DA] transition cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Edit Walkthrough Request</span>
+                      <span>Edit demo request</span>
                     </button>
                     <SiteLink
                       href="/" onNavigate={() => onNavigate("/")}
@@ -249,7 +249,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                       href="/pricing" onNavigate={() => onNavigate("/pricing")}
                       className="inline-flex items-center justify-center px-5 py-3 text-xs font-bold text-[#181A18] bg-[#FBF9F5] hover:bg-[#EAE5DA] rounded-xl border border-[#EAE5DA] transition cursor-pointer"
                     >
-                      Review Pricing Tiers
+                      View plans and prices
                     </SiteLink>
                   </div>
                 </div>
@@ -262,7 +262,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                       <div className="space-y-0.5">
                         <p className="font-bold">Your saved preferred date ({expiredDateStr}) has passed.</p>
                         <p className="text-amber-700 text-[11px] leading-relaxed">
-                          Your details were restored from this browser. Choose a new preferred date and submit the form to request a walkthrough.
+                          Your details were restored from this browser. Choose a new preferred date and send the form to request a demo.
                         </p>
                       </div>
                     </div>
@@ -273,7 +273,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                       Tell us about your restaurant setup
                     </h2>
                     <p className="text-xs text-[#5A6056]">
-                      We’ll prepare the demonstration specifically for your floor dynamics.
+                      We’ll use these details to prepare a demo for your restaurant.
                     </p>
                   </div>
 
@@ -362,7 +362,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="text-xs font-mono font-bold text-[#181A18]">
-                        Primary Format
+                        Restaurant type
                       </label>
                       <select
                         value={formData.format}
@@ -394,7 +394,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                   {/* Primary Focus */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-mono font-bold text-[#181A18]">
-                      What is your biggest operational focus right now?
+                      What would you like help with?
                     </label>
                     <select
                       value={formData.primaryGoal}
@@ -405,7 +405,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                         Order entry and billing
                       </option>
                       <option value="Recipe BOM stock & ingredient leakage control">
-                        Recipe BOM stock & ingredient leakage control
+                        Recipes, ingredient use and stock
                       </option>
                       <option value="Kitchen order status">
                         Kitchen order status
@@ -421,7 +421,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     <div className="space-y-1.5">
                       <label className="text-xs font-mono font-bold text-[#181A18] flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-[#6E8F45]" />
-                        <span>Preferred Walkthrough Date</span>
+                        <span>Preferred demo date</span>
                       </label>
                       <input
                         type="date"
@@ -435,7 +435,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     <div className="space-y-1.5">
                       <label className="text-xs font-mono font-bold text-[#181A18] flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-[#6E8F45]" />
-                        <span>Preferred Time Slot</span>
+                        <span>Preferred time</span>
                       </label>
                       <div className="grid grid-cols-3 gap-1.5">
                         {[
@@ -477,7 +477,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                         <span>Submitting request...</span>
                       ) : (
                         <>
-                          <span>Confirm Walkthrough Request</span>
+                          <span>Send demo request</span>
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}
@@ -498,7 +498,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
               <div className="bg-[#181A18] text-[#FBF9F5] rounded-3xl p-6 sm:p-8 border border-[#2E332D] space-y-6 shadow-lg">
                 <div className="space-y-2">
                   <span className="text-xs font-mono text-[#84A955] uppercase font-bold">
-                    EARLY-ACCESS WALKTHROUGH
+                    EARLY-ACCESS DEMO
                   </span>
                   <h3 className="font-serif text-2xl font-bold text-[#FBF9F5]">
                     What we can discuss:

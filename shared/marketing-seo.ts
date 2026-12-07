@@ -8,7 +8,7 @@ export const PUBLIC_PAGES = [
     label: "Home",
     title: "Restaurant POS & Billing Software in India | Aatmyam Pos",
     description:
-      "Explore Aatmyam Pos for independent restaurants: billing, kitchen tickets, recipe-linked inventory and staff workflows. See features, pricing and early-access demos.",
+      "Explore Aatmyam Pos for independent restaurants: billing, kitchen tickets, recipe-based stock tracking and staff access. See features, pricing and early-access demos.",
   },
   {
     path: "/product",
@@ -194,7 +194,7 @@ export function renderSeoHead(
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web browser",
       description:
-        "Early-access restaurant software for order entry, billing, kitchen tickets, recipe-linked inventory and staff workflows.",
+        "Early-access restaurant software for order entry, billing, kitchen tickets, recipe-based stock tracking and staff access.",
       publisher: { "@id": SITE_ORIGIN + "/#organization" },
     },
     {
@@ -275,7 +275,7 @@ export function buildRobots() {
 }
 export function buildLlms() {
   return (
-    "# Aatmyam Pos\n\n> Early-access web-based restaurant software for independent restaurants.\n\nAatmyam Pos covers order entry, billing, kitchen tickets, recipe-linked inventory and staff workflows. Consult the public feature and pricing pages for current capabilities and plan details; demonstrations and unverified integrations should not be described as live third-party services.\n\n## Public information\n\n" +
+    "# Aatmyam Pos\n\n> Early-access web-based restaurant software for independent restaurants.\n\nAatmyam Pos covers order entry, billing, kitchen tickets, recipe-based stock tracking and staff access. Consult the public feature and pricing pages for current capabilities and plan details; demonstrations and unverified integrations should not be described as live third-party services.\n\n## Public information\n\n" +
     PUBLIC_PAGES.map(
       (page) =>
         `- [${page.label}](${SITE_ORIGIN + page.path}): ${page.description}`,

@@ -74,7 +74,7 @@ async function submit() {
 }
 
 function expectUnconfirmed() {
-  expect(host.textContent).not.toContain("Walkthrough Request Received");
+  expect(host.textContent).not.toContain("Demo request received");
   expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/couldn.t confirm|unable to confirm/i);
   expect((host.querySelector('input[type="email"]') as HTMLInputElement).value).toBe(details.email);
   expect((host.querySelector("textarea") as HTMLTextAreaElement).value).toBe(details.address);
@@ -123,11 +123,11 @@ describe("Demo enquiries require server confirmation", () => {
     await render();
     await fillForm();
     await submit();
-    expect(host.textContent).not.toContain("Walkthrough Request Received");
+    expect(host.textContent).not.toContain("Demo request received");
     expect((host.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
     expect(localStorage.getItem(storageKey)).toBeNull();
     await act(async () => finish(reply(confirmed)));
-    expect(host.textContent).toContain("Walkthrough Request Received");
+    expect(host.textContent).toContain("Demo request received");
     expect(host.textContent).toContain("ID: lead-server-confirmed");
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(JSON.parse(localStorage.getItem(storageKey)!).id).toBe("lead-server-confirmed");
@@ -155,7 +155,7 @@ describe("Demo enquiries require server confirmation", () => {
     await render();
     await fillForm();
     await submit();
-    expect(host.textContent).toContain("Walkthrough Request Received");
+    expect(host.textContent).toContain("Demo request received");
     expect(host.textContent).toContain("ID: lead-server-confirmed");
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
@@ -164,7 +164,7 @@ describe("Demo enquiries require server confirmation", () => {
     localStorage.setItem(storageKey, JSON.stringify({ ...details, id }));
     await render();
     expect(host.querySelector("form")).not.toBeNull();
-    expect(host.textContent).not.toContain("Walkthrough Request Received");
+    expect(host.textContent).not.toContain("Demo request received");
     expect((host.querySelector('input[type="email"]') as HTMLInputElement).value).toBe(details.email);
     expect(network).not.toHaveBeenCalled();
   });
@@ -176,7 +176,7 @@ describe("Demo enquiries require server confirmation", () => {
     expect(host.textContent).toMatch(/restored from this browser/i);
     expect(host.textContent).not.toContain("Your previous walkthrough slot");
     expect(host.textContent).not.toContain("Your restaurant details are already saved");
-    expect(host.textContent).not.toContain("Walkthrough Request Received");
+    expect(host.textContent).not.toContain("Demo request received");
     expect((host.querySelector('input[type="email"]') as HTMLInputElement).value).toBe(details.email);
     expect(network).not.toHaveBeenCalled();
   });

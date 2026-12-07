@@ -21,7 +21,7 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
   const principles = [
     {
       number: "01",
-      title: "Respect the Rush",
+      title: "Support your team during busy hours",
       description:
         "Restaurant service comes first: clear orders, kitchen progress, stock records and staff access that your team can understand."
     },
@@ -33,13 +33,13 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
     },
     {
       number: "03",
-      title: "Owner Freedom Through Clear Data",
+      title: "Keep track of sales and payments",
       description:
         "Give each staff member their own PIN and the screens they need. Review sales and staff activity, then compare recorded payments with the cash and UPI money actually received."
     },
     {
       number: "04",
-      title: "Check the Whole Setup",
+      title: "Test your devices and printer",
       description:
         "Try Aatmyam Pos on the phone, tablet or computer you plan to use, and print a receipt with your chosen printer and paper size. We can review your setup during an early-access demo."
     }
@@ -56,8 +56,8 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
             <span>About Aatmyam Pos</span>
           </div>
           <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#181A18] leading-[1.12]">
-            Restoring calm to the <br />
-            <span className="text-[#6E8F45] italic">hardest working room</span> in hospitality.
+            Software for your restaurant’s <br />
+            <span className="text-[#6E8F45] italic">everyday work</span>.
           </h1>
           <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
             Aatmyam Pos is early-access software for independent restaurants and cafés in India. It brings orders, kitchen progress, bills, ingredients and staff access into one place, with one outlet for each restaurant account.
@@ -72,22 +72,22 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-4 space-y-2">
               <span className="text-xs font-mono uppercase text-[#567234] font-bold">
-                OUR POINT OF VIEW
+                WHAT WE FOCUS ON
               </span>
               <h2 className="font-serif text-2xl font-bold text-[#181A18]">
-                Hospitality is craft. Software should be quiet.
+                Clear orders, bills and stock records.
               </h2>
             </div>
 
             <div className="md:col-span-8 space-y-4 text-xs sm:text-sm text-[#5A6056] leading-relaxed">
               <p>
-                An independent outlet needs a clear way to pass orders from the counter to the kitchen and review the resulting records. The people working each stage should understand which actions are theirs.
+                Your team needs to send orders to the kitchen, prepare bills and check records. Each staff member should know which screens to use and what they can change.
               </p>
               <p>
-                Our focus is the work your team does every day: taking orders, keeping the kitchen informed, checking stock and giving staff the right access. See Product and Pricing for the features and allowances currently available.
+                We focus on taking orders, keeping the kitchen updated, checking stock and choosing staff access. See Product and Pricing for the available features and plan limits.
               </p>
               <p>
-                A walkthrough is an opportunity to check your menu, order volume and devices against the current product. Early access means confirming the setup and limitations before relying on it during service.
+                Use a demo to try your menu and devices, and check that the plan fits your order count. During early access, confirm what is ready to use and what still needs setup before using it during service.
               </p>
             </div>
           </div>
@@ -101,7 +101,7 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
 
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-mono uppercase tracking-widest text-[#567234] font-bold">
-              Guiding Principles
+              Our priorities
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-[#181A18] tracking-tight">
               Four priorities for your restaurant’s daily work.
@@ -116,7 +116,7 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs font-bold px-2.5 py-1 rounded bg-[#EBF2E4] text-[#567234]">
-                    PRINCIPLE {p.number}
+                    PRIORITY {p.number}
                   </span>
                   <span className="w-2 h-2 rounded-full bg-[#6E8F45]"></span>
                 </div>
@@ -137,7 +137,7 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
       <section className="py-20 text-center">
         <div className="max-w-3xl mx-auto px-4 space-y-6">
           <h2 className="font-serif text-3xl sm:text-4xl text-[#181A18] tracking-tight">
-            See the calm difference on your own floor.
+            Try it with your own menu and devices.
           </h2>
           <p className="text-sm text-[#5A6056] leading-relaxed">
             See how your team can take orders, follow kitchen progress, prepare bills and check stock. Book a demo with the Aatmyam Pos team.
