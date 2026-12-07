@@ -26,59 +26,59 @@ export default function SolutionsPage({ onNavigate }: SolutionsPageProps) {
   const formats = [
     {
       id: "fine-dine",
-      title: "Fine Dining & Casual Table Service",
+      title: "Restaurants with table service",
       category: "Dine-In",
       tagline: "Table service and kitchen order tracking.",
       icon: UtensilsCrossed,
       friction:
-        "Staff may need to coordinate table orders, kitchen preparation, and billing during busy service.",
+        "During busy hours, staff need to take table orders, keep the kitchen updated and prepare bills.",
       solution:
-        "Take the table’s order, follow kitchen progress, add later items to the same open bill (if any have) and collect payment when the guests are ready.",
+        "Take the table’s order, check kitchen progress and add later items to the same open bill. Collect payment when the guests are ready.",
       highlights: [
         "Table-based order entry",
         "Kitchen order status",
         "Record Cash or UPI after checking that payment has arrived.",
         "Staff roles and permissions"
       ],
-      impactMetric: "Table and kitchen workflow",
+      impactMetric: "Table and kitchen orders",
       accent: "#6E8F45"
     },
     {
       id: "qsr",
-      title: "Quick-Service (QSR) & Counter Service",
+      title: "Quick-service restaurants and counters",
       category: "Counter",
       tagline: "Order entry, payment recording, and kitchen status.",
       icon: Zap,
       friction:
         "Counter service teams need a clear way to record orders, payments, and kitchen requests.",
       solution:
-        "Aatmyam Pos provides a browser-based screen for recording menu orders and payment methods.",
+        "Take menu orders and record Cash or UPI payments in your web browser.",
       highlights: [
         "Menu-based order entry",
         "Record Cash or UPI after checking that payment has arrived.",
         "Kitchen order status",
         "Basic sales reports"
       ],
-      impactMetric: "Counter order workflow",
+      impactMetric: "Counter orders",
       accent: "#6E8F45"
     },
     {
       id: "cafe",
-      title: "Cafés, Coffee Bars & Artisanal Bakeries",
+      title: "Cafés, coffee shops and bakeries",
       category: "Café",
       tagline: "Menu orders and recipe-linked stock tracking.",
       icon: Coffee,
       friction:
         "Cafés and bakeries may want to keep menu sales and ingredient records together.",
       solution:
-        "Recipe-linked inventory can help staff record ingredient use alongside menu sales.",
+        "Enter each dish’s recipe to track the ingredients used as you record orders.",
       highlights: [
         "Menu and ingredient records",
         "Track ingredient use from the recipes you enter",
         "Low-stock alerts at the level you choose",
         "Sales reporting"
       ],
-      impactMetric: "Menu and inventory workflow",
+      impactMetric: "Menu and stock records",
       accent: "#6E8F45"
     },
     {
@@ -97,7 +97,7 @@ export default function SolutionsPage({ onNavigate }: SolutionsPageProps) {
         "Menu and inventory management",
         "Basic sales reports"
       ],
-      impactMetric: "Kitchen order workflow",
+      impactMetric: "Kitchen orders",
       accent: "#6E8F45"
     }
   ];
@@ -123,11 +123,11 @@ export default function SolutionsPage({ onNavigate }: SolutionsPageProps) {
               <span>For the way your restaurant serves</span>
             </div>
             <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#181A18] leading-[1.12]">
-              Built for your format. <br />
-              <span className="text-[#6E8F45] italic">Tuned</span> for your floor.
+              Choose a setup that fits <br />
+              <span className="text-[#6E8F45] italic">your restaurant.</span>
             </h1>
             <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
-              Whether you serve at tables, a counter or a café, see how your team can take orders, keep the kitchen informed and prepare the bill for outlet.
+              See how your team can take orders, update the kitchen and prepare bills, whether you serve at tables or a counter. Each account covers one outlet.
             </p>
           </div>
         </div>
@@ -198,7 +198,7 @@ export default function SolutionsPage({ onNavigate }: SolutionsPageProps) {
                         <div className="p-4 bg-[#FBF9F5] rounded-2xl border border-[#EAE5DA] space-y-1.5">
                           <p className="text-xs font-mono font-bold text-[#D97706] flex items-center gap-1.5">
                             <AlertTriangle className="w-3.5 h-3.5" />
-                            A busy-service challenge
+                            What your team needs
                           </p>
                           <p className="text-xs text-[#5A6056] leading-relaxed">
                             {item.friction}
@@ -236,7 +236,7 @@ export default function SolutionsPage({ onNavigate }: SolutionsPageProps) {
                       <div className="pt-4 border-t border-[#EAE5DA] flex items-center justify-between">
                         <div>
                           <p className="text-[10px] font-mono uppercase text-[#787F74]">
-                            Daily tasks covered
+                            Daily work
                           </p>
                           <p className="font-serif text-lg font-bold text-[#181A18]">
                             {item.impactMetric}
@@ -246,7 +246,7 @@ export default function SolutionsPage({ onNavigate }: SolutionsPageProps) {
                           onNavigate={() => onNavigate(item.id === "cafe" ? "/solutions/cafes" : "/contact")}
                           className="inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-[#FBF9F5] bg-[#181A18] hover:bg-[#6E8F45] rounded-xl transition duration-150 cursor-pointer"
                         >
-                          Explore for Your Setup →
+                          See how it works →
                         </SiteLink>
                       </div>
                     </div>

@@ -46,9 +46,9 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
       icon: Terminal,
       codePreview: {
         header: "Example order for one outlet",
-        metric: "Illustrative sample data",
+        metric: "Example figures",
         lines: [
-          "TABLE: T-12 [Dine-In, 4 Pax]",
+          "TABLE: T-12 [Dine-In, 4 Guests]",
           "+ 2x Butter Chicken (Special)",
           "+ 4x Garlic Naan (Crispy)",
           "NOTE: 'Mild spice on gravy'",
@@ -71,7 +71,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
       icon: ChefHat,
       codePreview: {
         header: "KITCHEN ORDER EXAMPLE",
-        metric: "Illustrative sample data",
+        metric: "Example figures",
         lines: [
           "TICKET #1048 [Table T-12] - 03m 12s",
           "-> 4x Garlic Naan [CRISPY / EXTRA BUTTER]",
@@ -96,7 +96,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
       icon: Boxes,
       codePreview: {
         header: "RECIPE STOCK EXAMPLE",
-        metric: "Illustrative sample data",
+        metric: "Example figures",
         lines: [
           "RECIPE: Paneer Butter Masala (1 Plate)",
           "- Deduct Cottage Cheese: 200g",
@@ -109,19 +109,19 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
     },
     {
       id: "staff",
-      title: "Staff Roles & Permissions",
-      tagline: "Manage restaurant roles and permissions.",
+      title: "Staff access",
+      tagline: "Choose what each staff member can see and do.",
       description:
-        "Owners can manage staff access for restaurant operations and review recorded sales activity.",
+        "Owners can choose staff access and review recorded sales.",
       features: [
-        "Role-Based Access Control (Owner, Manager, Cashier, Kitchen)",
+        "Access for Owner, Manager, Cashier and Kitchen staff",
         "Staff PIN and permission settings",
         "Sales reports"
       ],
       icon: ShieldCheck,
       codePreview: {
         header: "STAFF ACCESS EXAMPLE",
-        metric: "Illustrative sample data",
+        metric: "Example figures",
         lines: [
           "STAFF: Sample cashier",
           "ROLE: Cashier",
@@ -134,19 +134,19 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
     },
     {
       id: "analytics",
-      title: "Owner Reports & AI Copilot",
-      tagline: "Review restaurant activity from the owner view.",
+      title: "Sales reports and AI reports",
+      tagline: "Review sales and daily activity.",
       description:
-        "Review sales and the day’s activity. AI features are available on eligible plans once they are ready for your account.",
+        "Review sales and the day’s activity. AI reports are available on eligible plans once they are set up for your account.",
       features: [
         "Basic sales reports",
-        "AI Copilot access on supported plans",
+        "AI reports on supported plans",
         "Single outlet per restaurant"
       ],
       icon: TrendingUp,
       codePreview: {
         header: "OWNER REPORT EXAMPLE",
-        metric: "Illustrative sample data",
+        metric: "Example figures",
         lines: [
           "TODAY GROSS: Sample amount",
           "PEAK HOUR: 20:00 - 21:30 (Avg. ticket: Rs. 920)",
@@ -180,7 +180,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
                 href="/contact" onNavigate={() => onNavigate("/contact")}
                 className="inline-flex items-center justify-center px-6 py-3 text-xs font-bold text-[#181A18] bg-[#FBF9F5] hover:bg-[#6E8F45] hover:text-[#FBF9F5] rounded-xl transition duration-150 cursor-pointer"
               >
-                Request Live Walkthrough
+                Request a demo
               </SiteLink>
               <SiteLink
                 href="/pricing" onNavigate={() => onNavigate("/pricing")}
@@ -326,7 +326,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
               From order entry to restaurant records.
             </h2>
             <p className="text-sm text-[#A6AEA0]">
-              Follow an illustrative order through counter, kitchen and owner review. These steps are examples, not measured service timings.
+              Follow an example order from the counter to the kitchen, payment and reports. These steps do not show measured service times.
             </p>
           </div>
 
@@ -339,7 +339,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
                 </span>
                 <span className="text-[11px] font-mono text-[#A6AEA0]">EXAMPLE STEP 1</span>
               </div>
-              <h3 className="font-serif text-lg font-bold text-[#FBF9F5]">Order Captured</h3>
+              <h3 className="font-serif text-lg font-bold text-[#FBF9F5]">Order entered</h3>
               <p className="text-xs text-[#A6AEA0] leading-relaxed">
                 Enter the guest’s items, table and preparation notes, then send the order to the kitchen.
               </p>
@@ -395,7 +395,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
 
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-mono uppercase tracking-widest text-[#84A955] font-bold">
-              Device & Printer Requirements
+              Check your devices and printer
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl text-[#FBF9F5] tracking-tight">
               Review the devices you want to use.
@@ -410,13 +410,13 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
             <div className="bg-[#242823] p-6 rounded-2xl border border-[#2E332D] space-y-3">
               <Monitor className="w-8 h-8 text-[#6E8F45] mx-auto" />
               <h3 className="font-serif text-base font-bold text-[#FBF9F5]">Touchscreens & PCs</h3>
-              <p className="text-xs text-[#A6AEA0]">Review the operating system and browser on your intended counter device.</p>
+              <p className="text-xs text-[#A6AEA0]">Check the operating system and browser on the device you plan to use at the counter.</p>
             </div>
 
             <div className="bg-[#242823] p-6 rounded-2xl border border-[#2E332D] space-y-3">
               <Smartphone className="w-8 h-8 text-[#6E8F45] mx-auto" />
               <h3 className="font-serif text-base font-bold text-[#FBF9F5]">Tablets & Phones</h3>
-              <p className="text-xs text-[#A6AEA0]">Check screen size, browser and network access for the workflow you need.</p>
+              <p className="text-xs text-[#A6AEA0]">Check that the screen size, browser and internet connection suit the work you need to do.</p>
             </div>
 
             <div className="bg-[#242823] p-6 rounded-2xl border border-[#2E332D] space-y-3">
@@ -428,7 +428,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
             <div className="bg-[#242823] p-6 rounded-2xl border border-[#2E332D] space-y-3">
               <Lock className="w-8 h-8 text-[#D97706] mx-auto" />
               <h3 className="font-serif text-base font-bold text-[#FBF9F5]">Cash Drawers</h3>
-              <p className="text-xs text-[#A6AEA0]">Check any printer and cash-drawer integration you intend to use.</p>
+              <p className="text-xs text-[#A6AEA0]">Check how your chosen printer and cash drawer will work together.</p>
             </div>
 
           </div>
@@ -438,7 +438,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
               href="/contact" onNavigate={() => onNavigate("/contact")}
               className="inline-flex items-center justify-center px-7 py-3.5 text-xs font-bold text-[#181A18] bg-[#6E8F45] hover:bg-[#567234] text-[#FBF9F5] rounded-xl transition duration-150 shadow-md cursor-pointer"
             >
-              Check Hardware Compatibility for Your Outlet →
+              Discuss your devices and printer →
             </SiteLink>
           </div>
 
