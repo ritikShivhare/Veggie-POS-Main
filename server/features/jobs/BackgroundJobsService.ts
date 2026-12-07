@@ -144,6 +144,9 @@ export class BackgroundJobsService {
       console.warn("Failed to load background jobs persistence:", err);
     }
 
+    if (process.env.PAUSE_BANDWIDTH_CHECKS === "true") {
+      console.info("Bandwidth experiment: scheduled inventory and subscription checks paused.");
+    }
     console.log("Background Jobs Scheduler Service initiated.");
     this.timer = setInterval(() => this.tickScheduler(), 15000); // Check every 15 seconds
   }
@@ -166,6 +169,8 @@ export class BackgroundJobsService {
     const now = Date.now();
     for (const job of this.jobs) {
       if (!job.enabled || job.status === "running") continue;
+      if (process.env.PAUSE_BANDWIDTH_CHECKS === "true" &&
+          (job.type === "low_stock_alert" || job.type === "subscription_reminder")) continue;
 
       const nextRunTime = new Date(job.nextRun).getTime();
       if (now >= nextRunTime) {
