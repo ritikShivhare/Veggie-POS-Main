@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -59,6 +59,10 @@ describe("isolated production health staging", () => {
   let directory, bundle;
   beforeAll(async () => {
     directory = await mkdtemp(join(process.cwd(), ".health-staging-"));
+    // The production HTTP server loads its HTML shell at startup, before CI builds the frontend.
+    const client = join(directory, "dist", "client");
+    await mkdir(client, { recursive: true });
+    await copyFile("index.html", join(client, "index.html"));
     bundle = join(directory, "server.cjs");
     await build({ entryPoints: ["server.ts"], outfile: bundle, bundle: true,
       platform: "node", format: "cjs", packages: "external" });
@@ -74,6 +78,7 @@ describe("isolated production health staging", () => {
     const port = await listen(reservation);
     await new Promise(resolve => reservation.close(resolve));
     const child = spawn(process.execPath, [bundle], {
+      cwd: directory,
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port),
@@ -90,7 +95,7 @@ describe("isolated production health staging", () => {
     try {
       await vi.waitFor(() => {
         expect(child.exitCode, stderr.join("\n")).toBeNull();
-        expect(stdout.some(line => line.includes("Server running on port"))).toBe(true);
+        expect(stdout.some(line => line.includes("Server running on port")), stderr.join("\n")).toBe(true);
       }, { timeout: 10000 });
       const baseline = { ...db };
       for (let i = 0; i < 30; i++) {
