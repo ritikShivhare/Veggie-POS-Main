@@ -13,6 +13,12 @@ export interface LogEntry {
   durationMs?: number; // For performance metrics
 }
 
+function isHealthProbe({ service, context }: LogEntry): boolean {
+  return service === "API_GATEWAY" &&
+    (context?.method === "GET" || context?.method === "HEAD") &&
+    /^\/api\/health\/?$/i.test(context.path);
+}
+
 export interface MetricSummary {
   apiLatencyAverageMs: number;
   errorRatePercentage: number;
@@ -26,6 +32,7 @@ export interface MetricSummary {
 export class MonitoringService {
   private static instance: MonitoringService;
   private db: Database;
+  private healthProbeFailed = false;
   
   // Keep recent API latency values in-memory to compute rolling averages
   private latencyHistory: number[] = [45, 82, 120, 64, 38, 150, 95];
@@ -64,8 +71,15 @@ export class MonitoringService {
       durationMs
     };
 
+    const probe = isHealthProbe(entry);
+    const healthyProbe = probe && context.status >= 200 && context.status < 400;
+    if (probe) {
+      if (healthyProbe && this.healthProbeFailed) entry.message += " (health check recovered)";
+      this.healthProbeFailed = !healthyProbe;
+    }
+
     // Output to stdout for standard cloud logging aggregators (e.g. Google Cloud Logging / Winston format)
-    const logOutput = `[${entry.timestamp}] [${level}] [${service}] ${message} ${
+    const logOutput = `[${entry.timestamp}] [${level}] [${service}] ${entry.message} ${
       durationMs ? `(Duration: ${durationMs}ms)` : ""
     } ${Object.keys(context).length ? JSON.stringify(context) : ""}`;
 
@@ -96,6 +110,9 @@ export class MonitoringService {
       this.dbLatencyHistory.push(durationMs);
       if (this.dbLatencyHistory.length > 50) this.dbLatencyHistory.shift();
     }
+
+    // Render already captures successful probes. Avoid reading and rewriting their history in Supabase.
+    if (healthyProbe) return entry;
 
     // Persist logs with a clean sliding window of last 250 log entries
     let logs:LogEntry[];
@@ -150,7 +167,7 @@ export class MonitoringService {
     const logs = await this.getLogs();
     
     // Calculate Error Rate dynamically
-    const recentLogs = logs.slice(0, 100);
+    const recentLogs = logs.filter(log => !isHealthProbe(log)).slice(0, 100);
     const errors = recentLogs.filter(l => l.level === "ERROR").length;
     const errorRate = recentLogs.length > 0 ? Math.round((errors / recentLogs.length) * 100) : 0;
 
