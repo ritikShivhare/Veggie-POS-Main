@@ -66,7 +66,9 @@ export default function SettingsPanel({
   const [testingSentry, setTestingSentry] = useState(false);
   const [testingEmail, setTestingEmail] = useState(false);
 
-  const [subTab, setSubTab] = useState<"general" | "billing" | "operations" | "staff" | "notifications" | "advanced">("general");
+  const [subTab, setSubTab] = useState<"general" | "billing" | "operations" | "staff" | "notifications" | "advanced">(() =>
+    new URLSearchParams(window.location.search).get("checkout") === "return" ? "billing" : "general"
+  );
   const [generalPane,setGeneralPane] = useState<"password"|"language">("language");
   const [currentLang, setCurrentLang] = useState<string>(() => {
     return localStorage.getItem("veggiepos_language") || "en";

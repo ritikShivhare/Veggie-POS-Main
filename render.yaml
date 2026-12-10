@@ -33,7 +33,7 @@ services:
       - key: VITE_SUPABASE_ANON_KEY
         sync: false
       - key: CASHFREE_ENV
-        value: sandbox
+        sync: false
       - key: CASHFREE_APP_ID
         sync: false
       - key: CASHFREE_SECRET_KEY

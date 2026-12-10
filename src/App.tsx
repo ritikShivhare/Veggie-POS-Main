@@ -104,7 +104,9 @@ function AppContent() {
     handleShiftAction
   } = useAppContext();
 
-  const [activeTab, setActiveTab] = useState<string>("dashboard");
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    new URLSearchParams(window.location.search).get("checkout") === "return" ? "settings" : "dashboard"
+  );
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   useEffect(() => {
     if (currentStaff && currentStaff.role !== "Owner" && ["dashboard", "ai-reports"].includes(activeTab)) {
@@ -382,7 +384,9 @@ function AppContent() {
           staffList={staffList}
           onLoginSuccess={(staff, sessId, loggedInTenant) => {
             handleLoginSuccess(staff, sessId, loggedInTenant);
-            setActiveTab(staff.role === "Owner" ? "dashboard" : "billing");
+            setActiveTab(staff.role === "Owner"
+              ? (new URLSearchParams(window.location.search).get("checkout") === "return" ? "settings" : "dashboard")
+              : "billing");
           }}
           restaurantName={activeTenant.name}
           tenantId={activeTenant.tenantId}

@@ -161,3 +161,54 @@ describe('7.10 delayed and replayed Cashfree events',()=>{
   expect(await db.getObject(tenant,'cashfree_event:same-refund-raw-body')).toBeTruthy();
  });
 });
+
+describe('Cashfree production cutover', () => {
+ it('opens a production checkout without reusing or reconciling a legacy sandbox link', async () => {
+  vi.stubEnv('CASHFREE_ENV', 'sandbox');
+  const sandboxLink = await create();
+  const links = await db.getObject<Record<string, billing.PaymentLink>>(tenant, 'cashfree_links');
+  delete links![sandboxLink.id].mode;
+  await db.saveObject(tenant, 'cashfree_links', links);
+
+  vi.stubEnv('CASHFREE_ENV', 'production');
+  vi.stubEnv('CASHFREE_LEGACY_ENV', 'sandbox');
+  vi.stubEnv('APP_URL', 'https://pos.example.com/');
+  gateway.create.mockImplementationOnce(async (input: object) => ({
+   ...input,
+   link_status: 'ACTIVE',
+   link_url: 'https://payments.cashfree.com/links/live',
+  }));
+
+  const liveLink = await create();
+  expect(liveLink.mode).toBe('production');
+  expect(liveLink.id).not.toBe(sandboxLink.id);
+  expect(await billing.listPaymentLinks(tenant)).toEqual([liveLink]);
+  expect(gateway.create.mock.lastCall[0].link_meta).toEqual({
+   return_url: 'https://pos.example.com/login?checkout=return',
+   notify_url: 'https://pos.example.com/api/webhooks/cashfree',
+  });
+  await expect(billing.reconcilePayment(tenant, sandboxLink.id, gateway)).rejects.toMatchObject({status:404});
+  await billing.processCashfreeEvent({type:'PAYMENT_LINK_EVENT', data:{link_id:sandboxLink.id}}, 'sandbox-event', gateway);
+  expect(gateway.get).not.toHaveBeenCalled();
+  expect(gateway.cancel).not.toHaveBeenCalled();
+ });
+
+ it('leaves no pending intent when the production origin is invalid', async () => {
+  vi.stubEnv('CASHFREE_ENV', 'production');
+  vi.stubEnv('APP_URL', 'https://pos.example.com/settings');
+  await expect(create()).rejects.toMatchObject({code:'APP_URL_INVALID'});
+  expect(await billing.listPaymentLinks(tenant)).toEqual([]);
+  expect(gateway.create).not.toHaveBeenCalled();
+ });
+
+ it('recovers the checkout URL when reconciliation sees a link created before a timeout', async () => {
+  gateway.create.mockRejectedValueOnce(new Error('timeout'));
+  await expect(create()).rejects.toThrow('timeout');
+  const [pending] = await billing.listPaymentLinks(tenant);
+  const url = 'https://payments-test.cashfree.com/links/recovered';
+  gateway.get.mockResolvedValue({
+   link_id: pending.id, link_status: 'ACTIVE', link_currency: 'INR', link_amount: 999, link_url: url,
+  });
+  await expect(billing.reconcilePayment(tenant, pending.id, gateway)).resolves.toMatchObject({status:'ACTIVE', url});
+ });
+});

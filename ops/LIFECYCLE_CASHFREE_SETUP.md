@@ -52,6 +52,22 @@ The webhook verifies timestamp + exact raw bytes with HMAC-SHA256 and constant-t
 
 Scheduler reconciliation depends on the server running and provider connectivity. Free Render can sleep; keep webhooks enabled and use Check Payment Status if delivery is delayed. A merchant should review disputed/aged unmatched payments in Cashfree. The app does not claim a permanent worker or instant payment-state convergence during outages.
 
+## Activate live subscription payments on Render
+
+1. In Cashfree's **Payment Gateway** dashboard, confirm production activation and complete any pending business or website verification. Generate the production App ID and Secret Key. If Cashfree lists API IP allowlisting for your account, configure it for the Render service's outbound addresses.
+2. On the Render service that runs the POS backend, set these server-side environment variables together. This repository's preview workflow identifies the marketing preview as `https://aatmyam-marketing-preview.onrender.com`. Confirm that this is the intended public host and that it runs the backend against the intended database before enabling live payments.
+
+   ```dotenv
+   CASHFREE_ENV=production
+   CASHFREE_APP_ID=<live-payment-gateway-app-id>
+   CASHFREE_SECRET_KEY=<live-payment-gateway-secret>
+   APP_URL=https://aatmyam-marketing-preview.onrender.com
+   ```
+
+   If the target database contains only sandbox payment links from before environment tagging, also set `CASHFREE_LEGACY_ENV=sandbox` so those links remain out of live checkout and reconciliation. Deploy sandbox testing against a separate database. If a database used for testing will become the live database, review test tenants and any subscription access already granted by sandbox payments before accepting customers.
+3. In Cashfree's **production** webhook settings, register `https://aatmyam-marketing-preview.onrender.com/api/webhooks/cashfree` for Payment Link, Refund Status and Dispute events. Substitute the actual hostname if the deployment uses a different one. The application checks webhook signatures with the production Payment Gateway secret.
+4. Verify the deployment is healthy and open **Settings → Billing** as the owner of a controlled restaurant account. When ready to authorize a real charge, pay for Pro (₹999) or Elite (₹1,999). Confirm that Cashfree shows the successful INR payment, that the webhook reached Render, and that the expected plan activates once. **Check Payment Status** can also reconcile the payment. Check settlement separately in the Cashfree dashboard.
+
 ## Preview verification
 
 1. Deploy **this branch to a separate preview service** backed by schema 9. Preserve the existing live service branch. Do not reuse the older marketing preview database without its schema readiness check.
