@@ -1,5 +1,5 @@
 import SiteLink from "../../marketing/components/SiteLink";
-import React from "react";
+import React, { useLayoutEffect } from "react";
 import { Shield, FileText, RefreshCw, ArrowLeft, CheckCircle } from "lucide-react";
 
 interface LegalPageProps {
@@ -8,6 +8,10 @@ interface LegalPageProps {
 }
 
 export default function LegalPage({ page, onBack }: LegalPageProps) {
+  useLayoutEffect(() => {
+    window.scrollTo({ left: 0, top: 0, behavior: "instant" });
+  }, [page]);
+
   const getPageTitle = () => {
     switch (page) {
       case "terms":
