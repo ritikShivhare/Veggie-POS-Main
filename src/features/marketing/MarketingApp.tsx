@@ -1,5 +1,5 @@
 import {updateDocumentSeo} from "./seo";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect } from "react";
 import { isMarketingRoute, type MarketingRoute } from "./types";
 import { MARKETING_GUIDES } from "../../../shared/marketing-guides";
 import GuidePage from "./pages/GuidePage";
@@ -33,6 +33,18 @@ export default function MarketingApp({
     return isMarketingRoute(path) ? path : initialRoute;
   });
 
+  useLayoutEffect(() => {
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previousScrollRestoration;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    window.scrollTo({ left: 0, top: 0, behavior: "instant" });
+  }, [currentRoute]);
+
   useEffect(() => {
     const handlePopState = () => {
       updateDocumentSeo();
@@ -52,7 +64,9 @@ export default function MarketingApp({
     setCurrentRoute(route);
     window.history.pushState({}, "", route);
     updateDocumentSeo();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (route === currentRoute) {
+      window.scrollTo({ left: 0, top: 0, behavior: "instant" });
+    }
   };
 
   const renderActivePage = () => {
