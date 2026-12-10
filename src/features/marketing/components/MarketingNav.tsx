@@ -46,7 +46,6 @@ export default function MarketingNav({
   const handleLinkClick = (route: MarketingRoute) => {
     onNavigate(route);
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
