@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 interface AICopilotProps {
-  activeTenant: RestaurantTenant;
+  activeTenant: Pick<RestaurantTenant, "tenantId" | "name">;
   currentStaff: StaffMember | null;
 }
 

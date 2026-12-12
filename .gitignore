@@ -13,3 +13,6 @@ pending_signups*.json
 
 /node_modules
 /supabase/.temp/
+
+# Local Cloudflare Pages emulator
+.wrangler/

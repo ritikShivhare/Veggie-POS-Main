@@ -12,6 +12,7 @@ export async function generatePublicDocuments(
   directory: string,
   template: string,
   renderPage: (path: string) => string,
+  writeAppShell = true,
 ) {
   if (
     !template.includes("<!-- seo:start -->") ||
@@ -22,7 +23,7 @@ export async function generatePublicDocuments(
     );
   }
   // The authenticated client shell stays outside the publicly served directory.
-  await writeFile(path.join(directory, "..", "server-shell.html"), template);
+  if (writeAppShell) await writeFile(path.join(directory, "..", "server-shell.html"), template);
   for (const page of PUBLIC_PAGES) {
     const file =
       page.path === "/"

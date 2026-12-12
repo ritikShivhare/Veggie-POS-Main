@@ -29,14 +29,14 @@ export default function MarketingApp({
   onOpenSignup
 }: MarketingAppProps) {
   const [currentRoute, setCurrentRoute] = useState<MarketingRoute>(() => {
-    const path = typeof window === "undefined" ? initialRoute : window.location.pathname;
+    const path = typeof window === "undefined" ? initialRoute : (window.location.pathname.replace(/\/+$/, "") || "/");
     return isMarketingRoute(path) ? path : initialRoute;
   });
 
   useEffect(() => {
     const handlePopState = () => {
       updateDocumentSeo();
-      const path = window.location.pathname;
+      const path = (window.location.pathname.replace(/\/+$/, "") || "/");
       if (isMarketingRoute(path)) {
         setCurrentRoute(path);
       }
