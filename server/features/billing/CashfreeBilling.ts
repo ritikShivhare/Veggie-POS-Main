@@ -10,9 +10,15 @@ export interface PaymentLink {
 }
 const fail=(code:string,message:string,status=409)=>Object.assign(new Error(message),{code,status});
 const load=async(tenant:string)=>(await db().getObject<Record<string,PaymentLink>>(tenant,'cashfree_links')) || {};
-// Older records predate mode tagging. At cutover, identify their original environment in deployment config.
-const isCurrentMode = (link: PaymentLink) =>
- (link.mode ?? cashfreeMode(process.env.CASHFREE_LEGACY_ENV ?? process.env.CASHFREE_ENV)) === cashfreeMode();
+// Older records predate mode tagging. A sandbox-only checkout host identifies
+// the mode even when the deployment has not classified its other legacy links.
+const sandboxCheckoutUrl = /^https:\/\/(payments-test|sandbox)\.cashfree\.com\//;
+function isCurrentMode(link: PaymentLink): boolean {
+ const legacyMode = link.url && sandboxCheckoutUrl.test(link.url)
+  ? 'sandbox'
+  : cashfreeMode(process.env.CASHFREE_LEGACY_ENV ?? process.env.CASHFREE_ENV);
+ return (link.mode ?? legacyMode) === cashfreeMode();
+}
 const currentLinks = (links: Record<string, PaymentLink>) => Object.values(links).filter(isCurrentMode);
 export async function listPaymentLinks(tenant:string){return currentLinks(await load(tenant)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));}
 
@@ -70,7 +76,7 @@ export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',re
   all[next.id]=next;await db().saveObject(tenant,'cashfree_links',all);return next;
  });
  if(link.status!=='CREATING') return link;
- if(Date.parse(link.expiresAt)<=Date.now()) throw fail('LINK_EXPIRED','This checkout intent expired. Check its status before starting another.');
+ if(Date.parse(link.expiresAt)<=Date.now()) return reconcilePayment(tenant,link.id,gateway);
  await indexLink(link);
  let response:any;
  try {
@@ -94,7 +100,10 @@ export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeG
  const stored=(await load(tenant))[id];if(!stored || !isCurrentMode(stored)) throw fail('NOT_FOUND','Payment link not found.',404);
  let provider:any;
  try{provider=await gateway.get(id);}catch(error){
-  if((error as any).code==='CASHFREE_NOT_FOUND' && stored.status==='CREATING' && Date.now()>=Date.parse(stored.expiresAt)) {
+  if((error as any).code==='CASHFREE_NOT_FOUND' && stored.status==='CREATING') {
+   if (Date.now() < Date.parse(stored.expiresAt)) {
+    throw fail('CHECKOUT_NOT_READY','Cashfree has no link for this attempt yet. Use Recover checkout to retry the same request, or check its status again after it expires.');
+   }
    return db().runTransaction(tenant,async()=>{const all=await load(tenant);if(all[id].status==='CREATING')all[id].status='EXPIRED';await db().saveObject(tenant,'cashfree_links',all);return all[id];});
   }
   throw error;

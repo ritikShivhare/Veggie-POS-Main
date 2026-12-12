@@ -22,6 +22,25 @@ it('shows fetch errors and never invents an active/free subscription on failure'
  network.mockResolvedValue(reply({success:false,message:'Database temporarily unavailable'},false));await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
  expect(host.querySelector('[role="alert"]')?.textContent).toContain('Database temporarily unavailable');expect(host.textContent).not.toContain('Free Starter');
 });
+it('checks an expired recovery without resubmitting checkout or requiring contact details', async () => {
+ const pending = {...data.links[0], status:'CREATING', expiresAt:'2000-01-01'};
+ const expired = {...pending, status:'EXPIRED'};
+ network.mockResolvedValueOnce(reply({...data, links:[pending]}))
+  .mockResolvedValueOnce(reply({success:true, link:expired}))
+  .mockResolvedValue(reply({...data, links:[expired]}));
+ await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
+ const recover = Array.from(host.querySelectorAll('button')).find(button =>
+  button.textContent==='Recover checkout' && !button.disabled)!;
+ await act(async()=>recover.click());
+
+ expect(network.mock.calls.map(([url])=>url)).toEqual([
+  '/api/billing/subscription?tenantId=restaurant',
+  '/api/billing/check-payment-status',
+  '/api/billing/subscription?tenantId=restaurant',
+ ]);
+ expect(host.querySelector('[role="status"]')?.textContent).toContain('The previous checkout expired');
+ expect(host.textContent).toContain('Pay with Cashfree');
+});
 it('hides purchase buttons during Financial Review while retaining status reconciliation',async()=>{
  network.mockResolvedValue(reply({...data,subscription:{...data.subscription,financialReview:true}}));await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
  expect(host.textContent).toContain('Financial Review');expect(host.textContent).not.toContain('Pay with Cashfree');expect(host.textContent).toContain('Check Payment Status');

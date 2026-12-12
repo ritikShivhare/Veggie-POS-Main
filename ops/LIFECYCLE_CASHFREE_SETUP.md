@@ -68,6 +68,8 @@ Scheduler reconciliation depends on the server running and provider connectivity
 3. In Cashfree's **production** webhook settings, register `https://aatmyam-marketing-preview.onrender.com/api/webhooks/cashfree` for Payment Link, Refund Status and Dispute events. Substitute the actual hostname if the deployment uses a different one. The application checks webhook signatures with the production Payment Gateway secret.
 4. Verify the deployment is healthy and open **Settings → Billing** as the owner of a controlled restaurant account. When ready to authorize a real charge, pay for Pro (₹999) or Elite (₹1,999). Confirm that Cashfree shows the successful INR payment, that the webhook reached Render, and that the expected plan activates once. **Check Payment Status** can also reconcile the payment. Check settlement separately in the Cashfree dashboard.
 
+If a live checkout fails, match the reference shown in Billing with `CASHFREE_REQUEST_FAILED` in Render logs. It identifies the request in Cashfree and the log gives the HTTP status. For 401 or 403, check the live Payment Gateway credentials, account permissions, and any configured IP allowlist. For 400 or 422, share the reference with Cashfree support to identify the rejected field. For an expired checkout in recovery, **Recover checkout** checks the saved link before allowing a fresh attempt.
+
 ## Preview verification
 
 1. Deploy **this branch to a separate preview service** backed by schema 9. Preserve the existing live service branch. Do not reuse the older marketing preview database without its schema readiness check.

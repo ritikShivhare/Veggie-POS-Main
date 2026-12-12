@@ -18,6 +18,9 @@ export interface CashfreeGateway {
  payments(orderId:string):Promise<any>;
  refunds(orderId:string):Promise<any>;
 }
+
+type CashfreeOperation = 'create-link' | 'get-link' | 'cancel-link' | 'get-orders' | 'get-payments' | 'get-refunds';
+
 export class CashfreeClient implements CashfreeGateway {
  configuration() {
   const mode = cashfreeMode();
@@ -29,18 +32,50 @@ export class CashfreeClient implements CashfreeGateway {
   return {mode, app, secret};
  }
 
- private async request(path:string,method='GET',body?:any) {
+ private async request(operation: CashfreeOperation, path: string, method = 'GET', body?: unknown) {
   const {mode, app, secret} = this.configuration();
   const base=mode==='production'?'https://api.cashfree.com/pg':'https://sandbox.cashfree.com/pg';
-  const r=await fetch(base+path,{method,redirect:'error',headers:{'Content-Type':'application/json','x-client-id':app,'x-client-secret':secret,'x-api-version':'2025-01-01'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000)});
-  if(r.status===404) throw Object.assign(new Error("Cashfree payment link was not found."),{status:404,code:"CASHFREE_NOT_FOUND"});
-  if(!r.ok) throw Object.assign(new Error('Cashfree could not verify the request. Please retry or check payment status.'),{status:503,code:'CASHFREE_UNAVAILABLE'});
-  return r.json();
+  const reference = crypto.randomUUID();
+  let providerStatus: number | undefined;
+  try {
+   const response = await fetch(base + path, {
+    method,
+    redirect: 'error',
+    headers: {
+     'Content-Type': 'application/json',
+     'x-client-id': app,
+     'x-client-secret': secret,
+     'x-api-version': '2025-01-01',
+     'x-request-id': reference,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+   });
+   providerStatus = response.status;
+   if (response.ok) return await response.json();
+  } catch {
+   // Keep transport errors and any provider response data out of the client and logs.
+  }
+  if (providerStatus === 404 && operation === 'get-link') {
+   throw Object.assign(new Error('Cashfree payment link was not found.'), {status:404, code:'CASHFREE_NOT_FOUND'});
+  }
+  const accessDenied = providerStatus === 401 || providerStatus === 403;
+  const rejected = providerStatus === 400 || providerStatus === 422;
+  console.warn('[CASHFREE_REQUEST_FAILED]', {mode, operation, providerStatus, reference});
+  const message = accessDenied
+   ? 'Cashfree denied access. Ask the service owner to check the Payment Gateway credentials and account API permissions.'
+   : rejected
+    ? 'Cashfree rejected the request. Check the payment contact details or share the reference with support.'
+    : 'Cashfree could not complete the request. Please retry or check payment status.';
+  throw Object.assign(new Error(`${message} Reference: ${reference}`), {
+   status: 503,
+   code: accessDenied ? 'CASHFREE_ACCESS_DENIED' : rejected ? 'CASHFREE_REQUEST_REJECTED' : 'CASHFREE_UNAVAILABLE',
+  });
  }
- create(input:any){return this.request('/links','POST',input);}
- get(id:string){return this.request(`/links/${encodeURIComponent(id)}`);}
- cancel(id:string){return this.request(`/links/${encodeURIComponent(id)}/cancel`,'POST');}
- orders(id:string){return this.request(`/links/${encodeURIComponent(id)}/orders`);}
- payments(id:string){return this.request(`/orders/${encodeURIComponent(id)}/payments`);}
- refunds(id:string){return this.request(`/orders/${encodeURIComponent(id)}/refunds`);}
+ create(input:any){return this.request('create-link','/links','POST',input);}
+ get(id:string){return this.request('get-link',`/links/${encodeURIComponent(id)}`);}
+ cancel(id:string){return this.request('cancel-link',`/links/${encodeURIComponent(id)}/cancel`,'POST');}
+ orders(id:string){return this.request('get-orders',`/links/${encodeURIComponent(id)}/orders`);}
+ payments(id:string){return this.request('get-payments',`/orders/${encodeURIComponent(id)}/payments`);}
+ refunds(id:string){return this.request('get-refunds',`/orders/${encodeURIComponent(id)}/refunds`);}
 }
