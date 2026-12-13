@@ -1,3 +1,4 @@
+import {closeDutyShift} from "../../staff/closeDutyShift";
 import {isCurrency} from '../../../../shared/decimal';
 import { useState, useEffect, useRef } from "react";
 import { StaffMember, Shift } from "../types";
@@ -27,7 +28,7 @@ export function useAuthSession({
 }: UseAuthSessionProps) {
   const [showIdleWarning, setShowIdleWarning] = useState<boolean>(false);
   const [idleCountdown, setIdleCountdown] = useState<number>(30);
-  const [activeShift, setActiveShift] = useState<Shift | null>(null);
+  const activeShift = shifts.find(s => s.staffId === currentStaff?.id && s.status === "Active" && !s.endTime) || null;
 
   useEffect(() => {
     if (currentStaff) {
@@ -173,16 +174,6 @@ export function useAuthSession({
     };
   }, [currentStaff, currentSessionId, showIdleWarning, activeTenantId]);
 
-  // Sync active shift details when current staff logs in
-  useEffect(() => {
-    if (currentStaff) {
-      const active = shifts.find((s) => s.staffId === currentStaff.id && s.status === "Active");
-      setActiveShift(active || null);
-    } else {
-      setActiveShift(null);
-    }
-  }, [currentStaff, shifts]);
-
   // Listen for global session expiration events (e.g. 401 response from server)
   useEffect(() => {
     const handleExpired = () => {
@@ -234,12 +225,12 @@ export function useAuthSession({
   const shiftStartInFlightRef = useRef(false);
   const handleShiftAction=async()=>{
     if(!currentStaff || shiftStartInFlightRef.current) return;
-    if(activeShift || shifts.some(s => s.staffId === currentStaff.id && s.status === "Active" && !s.endTime)) {
-      alert("This staff member already has an active shift. Refresh duty logs before starting another.");
-      return;
-    }
     shiftStartInFlightRef.current = true;
     try {
+      if (activeShift) {
+        await closeDutyShift(activeTenantId, activeShift);
+        return;
+      }
       const existing = await offlineRepository.getShifts(activeTenantId);
       if(existing.some(s => s.staffId === currentStaff.id && s.status === "Active" && !s.endTime)) {
         alert("An active duty shift is already saved on this device.");

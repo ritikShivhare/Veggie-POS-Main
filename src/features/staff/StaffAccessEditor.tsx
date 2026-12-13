@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {offlineRepository} from "../shared/services/offline";
 import {StaffMember} from '../shared/types';
 import {ApiClient} from '../shared/services/api';
 import {isActiveStaff} from '../shared/staffStatus';
@@ -41,6 +42,7 @@ function StaffAccessRow({tenantId,staff,currentStaffId,onSaved,onDeleted,onOwnCh
     try {
       const response=await ApiClient.authenticatedFetch(`/api/staff/${encodeURIComponent(staff.id)}`,{method:'DELETE',headers:{'x-tenant-id':tenantId}});const result=await response.json();
       if(!response.ok || !result.success) throw new Error(result.message || result.error || 'Staff was not deactivated.');
+      if (Array.isArray(result.closedShifts)) await offlineRepository.applyShiftClosure(tenantId, result.closedShifts, staff.id);
       if(!mounted.current) return;
       onDeleted(staff.id);
     }catch(e:any){setError(e.message);}finally{setBusy(false);}

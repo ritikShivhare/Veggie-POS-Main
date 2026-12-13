@@ -210,6 +210,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           await offlineRepository.saveFullTenantState(activeTenantId,d);
           if (!active) return;
           d.orders=await offlineRepository.getOrders(activeTenantId) as Order[];
+          if (d.shifts) d.shifts=await offlineRepository.getShifts(activeTenantId);
           if (d.customers) d.customers=await offlineRepository.getCustomers(activeTenantId);
           if (!active) return;
           {
@@ -239,10 +240,6 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
             isLoadedRef.current = true;
             setIsTenantDataReady(true);
             setIsInitialSyncLoading(false);
-
-            try {
-              offlineRepository.saveFullTenantState(activeTenantId, d).catch(e => console.warn(e));
-            } catch (e) {}
           }
         }
       } catch (err) {
@@ -262,6 +259,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           await offlineRepository.saveFullTenantState(activeTenantId,d);
           if (!active) return;
           d.orders=await offlineRepository.getOrders(activeTenantId) as Order[];
+          if (d.shifts) d.shifts=await offlineRepository.getShifts(activeTenantId);
           if (d.customers) d.customers=await offlineRepository.getCustomers(activeTenantId);
           if (!active) return;
 
@@ -287,10 +285,6 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           if (d.purchases) setPurchases(d.purchases);
           if (d.shifts) setShifts(d.shifts);
           if (d.settings) setSettings(d.settings);
-
-          try {
-            offlineRepository.saveFullTenantState(activeTenantId, d).catch(e => console.warn(e));
-          } catch (e) {}
 
           loadedTenantIdRef.current = activeTenantId;
           isLoadedRef.current = true;
@@ -478,6 +472,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
         if(res.data.staffList) setStaffList(res.data.staffList);
         if(res.data.settings) setSettings(res.data.settings);
         await offlineRepository.saveFullTenantState(activeTenantId,res.data);
+        if (res.data.shifts) setShifts(await offlineRepository.getShifts(activeTenantId) as Shift[]);
       } catch(err:any) {
         setToastMessage({type:"error",text:`Changes were not saved: ${err.message}. Keep this page open and retry when online.`});
       } finally {hasPendingChangesRef.current=false;}
@@ -487,7 +482,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
 
   useEffect(()=>{
     let active = true;
-    const onSync=(e:any)=>{if(e.detail?.tenantId!==activeTenantId) return;offlineRepository.getOrders(activeTenantId).then(rows=>{if(active)setOrders(rows as Order[]);});offlineRepository.getCustomers(activeTenantId).then(rows=>{if(active)setCustomers(rows as Customer[]);});};
+    const onSync=(e:any)=>{if(e.detail?.tenantId!==activeTenantId) return;if(e.detail.entityType==="shift") offlineRepository.getShifts(activeTenantId).then(rows=>{if(active)setShifts(rows as Shift[]);});offlineRepository.getOrders(activeTenantId).then(rows=>{if(active)setOrders(rows as Order[]);});offlineRepository.getCustomers(activeTenantId).then(rows=>{if(active)setCustomers(rows as Customer[]);});};
     const onError=(e:any)=>{if(e.detail?.item?.tenantId===activeTenantId) setToastMessage({type:"error",text:`Sync needs attention: ${e.detail.errorMsg}`});};
     const onBlocked=(e:any)=>{if(e.detail?.tenantId===activeTenantId) setToastMessage({type:"error",text:`Order ${e.detail.entityId} is waiting for a rejected earlier operation. Review sync errors before retrying.`});};
     window.addEventListener("veggiepos_realtime_event",onSync);
