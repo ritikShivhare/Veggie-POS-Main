@@ -436,7 +436,7 @@ function AppContent() {
         currentStaff={currentStaff}
         onLogout={handleLogout}
         activeShift={activeShift}
-        onShiftAction={handleShiftAction}
+        onShiftAction={() => activeShift && currentStaff.role === "Cashier" ? setActiveTab("shifts") : handleShiftAction()}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         activeTenant={activeTenant}

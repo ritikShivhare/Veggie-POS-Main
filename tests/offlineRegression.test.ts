@@ -24,6 +24,16 @@ describe('Deployment audit: offline invariants', () => {
     await repo.saveFullTenantState('tenant-a', { orders: [] });
     expect((await repo.getOrders('tenant-a')).some(x => x.id === 'pending-order')).toBe(true);
   });
+  it('clears a conflicted duplicate start when the authoritative shift ends, preserving other staff commands', async () => {
+    const start = {id:'duplicate',staffId:'retiring',staffName:'Staff',role:'Staff',status:'Active',startTime:'2026-01-01T08:00:00Z'};
+    const duplicate = await repo.recordShiftOffline('tenant-a', start);
+    await repo.recordOutboxFailure(duplicate.id, 'ACTIVE_SHIFT_EXISTS', 'conflict', 0);
+    await repo.recordShiftOffline('tenant-a', {...start, id:'other', staffId:'other'});
+    const closed = {...start, id:'actual', status:'Completed', endTime:'2026-01-01T12:00:00Z'} as any;
+    await repo.applyShiftClosure('tenant-a', [closed]);
+    expect((await repo.getAllOutbox('tenant-a')).map(q => q.entityId)).toEqual(['other']);
+    expect((await repo.getShifts('tenant-a')).map(s => [s.id,s.status])).toEqual([['actual','Completed'],['other','Active']]);
+  });
   it('resumes auth_error operations after renewed session', async () => {
     const item = await repo.recordOrderOffline('tenant-a', { id: 'auth-order', items: [], total: 100, status: 'Pending' });
     await repo.recordOutboxFailure(item.id, 'Expired', 'auth_error', 0);

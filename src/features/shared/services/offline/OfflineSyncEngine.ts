@@ -159,7 +159,9 @@ export class OfflineSyncEngine {
           break;
         }
 
-        const dependencies=(await repo.getAllOutbox(effectiveTenantId)).filter(q=>q.id!==item.id && q.entityId===item.entityId && q.clientTimestamp<=item.clientTimestamp && !["SYNCED","completed"].includes(q.status));
+        const queue = await repo.getAllOutbox(effectiveTenantId);
+        if (item.entityType === "shift" && !queue.some(q => q.id === item.id)) continue;
+        const dependencies=queue.filter(q=>q.id!==item.id && q.entityId===item.entityId && q.clientTimestamp<=item.clientTimestamp && !["SYNCED","completed"].includes(q.status));
         if (dependencies.length) {
           // Preserve FIFO for this entity and explain why this operation is held.
           // Never bypass rejected or unresolved commands to perform payment.
@@ -316,6 +318,7 @@ export class OfflineSyncEngine {
         // Canonical data and acknowledgement share a local transaction. A crash
         // or disk failure leaves the command retryable with the same idempotency key.
         await repo.db.transaction("rw", repo.db.tables, async()=>{
+          if (item.entityType === "shift" && !(await repo.getAllOutbox(item.tenantId)).some(q => q.id === item.id)) return;
           await repo.updateEntityWithCanonical(item.tenantId,item.entityType,item.entityId,canonicalData);
           await repo.updateOutboxStatus(item.id,"SYNCED");
         });
@@ -346,6 +349,26 @@ export class OfflineSyncEngine {
         resJson?.error && resJson?.message
           ? `${resJson.error}: ${resJson.message}`
           : resJson?.message || resJson?.error || `HTTP ${res.status}`;
+
+      // The server identified a duplicate clock-in or a retired staff member.
+      if (res.status === 409 && item.entityType === "shift" && item.endpoint === "/api/shifts") {
+        if (resJson?.error === "STAFF_INACTIVE") {
+          await repo.applyShiftClosure(item.tenantId, [], item.payload.staffId);
+          return "SYNCED";
+        }
+        const shift = resJson?.shift;
+        if (shift?.staffId === item.payload.staffId && ["ACTIVE_SHIFT_EXISTS", "SHIFT_START_SUPERSEDED"].includes(resJson.error)) {
+          await repo.db.transaction("rw", [repo.db.shifts, repo.db.outbox], async () => {
+            if (!(await repo.getAllOutbox(item.tenantId)).some(q => q.id === item.id)) return;
+            await repo.db.shifts.delete([item.tenantId, item.entityId] as any);
+            const local = await repo.db.shifts.get([item.tenantId, shift.id] as any);
+            if (!local || local.status !== "Completed") await repo.putShift(item.tenantId, shift);
+            await repo.db.outbox.delete([item.tenantId, item.id] as any);
+          });
+          this.dispatchCustomEvent("veggiepos_realtime_event", {tenantId:item.tenantId, entityType:"shift"});
+          return "SYNCED";
+        }
+      }
 
       // --- 409 Conflict ---
       if (res.status === 409 || resJson?.error === "OPTIMISTIC_LOCK_CONFLICT") {

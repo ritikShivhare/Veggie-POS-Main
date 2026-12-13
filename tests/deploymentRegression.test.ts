@@ -260,6 +260,31 @@ describe('Deployment audit: expected secure and consistent behavior', () => {
     expect(result.data.data.managerPin).toBeUndefined();expect(result.data.data.slackWebhookUrl).toBeUndefined();
     expect((await request('/settings',{managerPin:'new-pin'},owner.sessionId)).status).toBe(400);
   });
+  it('closes a duty shift on Settings deletion and rejects a delayed clock-in for inactive staff', async () => {
+    const start = {id:'cash-duty', staffId:'audit-cashier', status:'Active'};
+    expect((await request('/shifts', start, cashier.sessionId)).status).toBe(200);
+    expect((await request('/shifts/cash-duty/end', {}, cashier.sessionId)).status).toBe(400);
+    const removed = await request('/staff/audit-cashier', undefined, owner.sessionId, 'DELETE');
+    expect(removed.data.closedShifts).toMatchObject([{id:start.id, status:'Completed', endTime:expect.any(String)}]);
+    expect(await shiftRepo.getById(tid, start.id)).toMatchObject(removed.data.closedShifts[0]);
+    expect((await request('/shifts', {...start,id:'delayed'}, owner.sessionId)).data.error).toBe('STAFF_INACTIVE');
+  });
+  it('repairs an existing open log for a previously deactivated staff member during sync', async () => {
+    const member = await staffRepo.getById(tid, 'audit-cashier');
+    await staffRepo.update(tid, {id:member.id,status:'inactive'} as any, member.version);
+    await shiftRepo.add(tid, {id:'legacy-duty',staffId:member.id,staffName:member.name,role:member.role,status:'Active',startTime:'2026-01-01T08:00:00Z'});
+    const snapshot = await request('/sync', undefined, owner.sessionId);
+    expect(snapshot.data.data.shifts).toMatchObject([{id:'legacy-duty',status:'Completed',endTime:expect.any(String)}]);
+    expect(await shiftRepo.getById(tid,'legacy-duty')).toMatchObject(snapshot.data.data.shifts[0]);
+  });
+  it('ends a non-cashier shift and safely accepts a repeated clock-out or original start', async () => {
+    const start = {id:'owner-duty', staffId:'audit-owner', status:'Active'};
+    await request('/shifts', start, owner.sessionId);
+    const ended = await request('/shifts/owner-duty/end', {}, owner.sessionId);
+    expect(ended.data.shift).toMatchObject({status:'Completed',endTime:expect.any(String)});
+    expect((await request('/shifts/owner-duty/end', {}, owner.sessionId)).data.shift).toEqual(ended.data.shift);
+    expect((await request('/shifts', start, owner.sessionId)).data.data).toEqual(ended.data.shift);
+  });
   it('includes cash paid during a shift for an order originally placed before it',async()=>{
     await orderRepo.saveAll(tid,[order('old-order',{date:new Date(Date.now()-86400000).toISOString()})]);
     await shiftRepo.add(tid,{id:'cash-shift',staffId:'audit-cashier',staffName:'Cashier',role:'Cashier',status:'Active',startTime:new Date(Date.now()-60000).toISOString(),openingCash:0} as any);

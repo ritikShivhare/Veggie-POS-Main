@@ -1,3 +1,5 @@
+import { closeDutyShift } from "./closeDutyShift";
+import { offlineRepository } from "../shared/services/offline";
 import { isActiveStaff } from "../shared/staffStatus";
 import React, { useState, useEffect } from "react";
 import { Shift, StaffMember, StaffRole, RestaurantTenant } from "../shared/types";
@@ -71,20 +73,8 @@ export default function StaffShifts({
         payload.managerPin = overridePin;
       }
 
-      const sessId = ApiClient.getSessionId() || "";
-      const currentTenantId = localStorage.getItem("veggiepos_active_tenant_id") || activeTenant?.tenantId || "";
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (sessId) headers["x-session-id"] = sessId;
-      if (currentTenantId) headers["x-tenant-id"] = currentTenantId;
-
-      const res = await fetch(`/api/shifts/${activeShift.id}/close-blind`, {
-        method: "POST",
-        headers,
-        credentials: "include",
-        body: JSON.stringify(payload)
-      });
-
-      const data = await res.json();
+      const currentTenantId = activeTenant?.tenantId || localStorage.getItem("veggiepos_active_tenant_id") || "";
+      const data = await closeDutyShift(currentTenantId, activeShift, payload);
       if (data.requireManagerOverride) {
         setBlindStep("override");
         setVarianceInfo({
@@ -96,7 +86,7 @@ export default function StaffShifts({
         return;
       }
 
-      if (!res.ok || !data.success) {
+      if (!data.success) {
         setBlindError(data.message || data.error || "Shift closing failed.");
         return;
       }
@@ -108,7 +98,6 @@ export default function StaffShifts({
       setVarianceInfo(null);
       setOverridePin("");
       setBlindError(null);
-      onShiftAction(); // Update app shift state
     } catch (err: any) {
       setBlindError(err.message || "Failed to communicate with server.");
     }
@@ -233,6 +222,7 @@ export default function StaffShifts({
     try {
       const response=await ApiClient.authenticatedFetch(`/api/staff/${encodeURIComponent(staffId)}`,{method:"DELETE"});const data=await response.json();
       if(!response.ok || !data.success) throw new Error(data.message || data.error || "Staff removal failed.");
+      if (Array.isArray(data.closedShifts)) await offlineRepository.applyShiftClosure(activeTenant?.tenantId || "", data.closedShifts, staffId);
       try { await refreshStaffList(); }
       catch { setNeedsRefresh(true); throw new Error("Staff was deactivated, but the staff list could not refresh. Reload to confirm the current list."); }
       setLocalDeleteId(null);
@@ -706,14 +696,14 @@ export default function StaffShifts({
                           <p className="text-[10px] text-slate-500 mt-1 font-mono">
                             {new Date(shift.startTime).toLocaleDateString("en-US", { month: "short", day: "numeric" })} •{" "}
                             {new Date(shift.startTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-                            {shift.endTime ? ` - ${new Date(shift.endTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : " (Active)"}
+                            {shift.endTime ? ` - ${new Date(shift.endTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : shift.status === "Active" ? " (Active)" : " (End time unavailable)"}
                           </p>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
                         <p className="text-xs font-mono font-bold text-emerald-400">
-                          {getShiftDurationString(shift.startTime, shift.endTime)}
+                          {shift.status === "Completed" && !shift.endTime ? "—" : getShiftDurationString(shift.startTime, shift.endTime)}
                         </p>
                         <span
                           className={`text-[9px] uppercase font-mono font-bold tracking-wider px-1.5 py-0.5 rounded-md mt-1 inline-block ${
