@@ -16,9 +16,12 @@ jobs:
     # A fork must not keep pinging this restaurant testing service.
     if: github.repository == 'ritikShivhare/Veggie-POS-Main'
     runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.health.outputs.revision }}
     timeout-minutes: 4
     steps:
       - name: Check Marketing Preview health
+        id: health
         env:
           PREVIEW_HEALTH_URL: https://aatmyam-marketing-preview.onrender.com/api/health
         shell: bash
@@ -39,6 +42,7 @@ jobs:
           python3 - "$response_file" <<'PY'
           import json
           import sys
+          import os, re
 
           try:
               with open(sys.argv[1], encoding="utf-8") as response:
@@ -52,4 +56,19 @@ jobs:
               sys.exit(1)
 
           print(f"Preview healthy; database connected; commit: {health.get('commit', 'unknown')}")
+          revision = health.get("commit", "")
+          if not re.fullmatch(r"[0-9a-f]{40}", revision):
+              raise ValueError("Health endpoint did not report a commit.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+              print(f"revision={revision}", file=stream)
           PY
+
+  verify-release:
+    needs: ping-preview
+    name: Render is serving ${{ needs.ping-preview.outputs.revision }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify released commit
+        env:
+          LIVE_COMMIT: ${{ needs.ping-preview.outputs.revision }}
+        run: test "$LIVE_COMMIT" = "451b5003e95cb27cc1d03374a6cfe5664961bf14"
