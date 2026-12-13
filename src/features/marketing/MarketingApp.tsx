@@ -52,7 +52,7 @@ export default function MarketingApp({
     setCurrentRoute(route);
     window.history.pushState({}, "", route);
     updateDocumentSeo();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const renderActivePage = () => {

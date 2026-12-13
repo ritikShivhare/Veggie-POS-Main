@@ -23,11 +23,6 @@ export default function MarketingFooter({
   onOpenLogin,
   onOpenLegal
 }: MarketingFooterProps) {
-  const handleNav = (route: MarketingRoute) => {
-    onNavigate(route);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   return (
     <footer className="bg-[#181A18] text-[#FBF9F5] pt-16 pb-12 border-t border-[#2E332D]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -53,7 +48,7 @@ export default function MarketingFooter({
               <span>Store Sign In</span>
             </SiteLink>
             <SiteLink href="/contact"
-              onNavigate={() => handleNav("/contact")}
+              onNavigate={() => onNavigate("/contact")}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#6E8F45] hover:bg-[#567234] text-xs font-bold text-[#FBF9F5] transition cursor-pointer"
             >
               <span>Schedule Walkthrough</span>
@@ -89,7 +84,7 @@ export default function MarketingFooter({
             <ul className="space-y-2 text-xs">
               <li>
                 <SiteLink href="/product"
-                  onNavigate={() => handleNav("/product")}
+                  onNavigate={() => onNavigate("/product")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Overview & Features
@@ -97,7 +92,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/product"
-                  onNavigate={() => handleNav("/product")}
+                  onNavigate={() => onNavigate("/product")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Billing and staff sign-in
@@ -105,7 +100,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/product"
-                  onNavigate={() => handleNav("/product")}
+                  onNavigate={() => onNavigate("/product")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Kitchen screen
@@ -113,7 +108,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/product"
-                  onNavigate={() => handleNav("/product")}
+                  onNavigate={() => onNavigate("/product")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Recipes and stock
@@ -121,7 +116,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/pricing"
-                  onNavigate={() => handleNav("/pricing")}
+                  onNavigate={() => onNavigate("/pricing")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Plans and prices
@@ -138,7 +133,7 @@ export default function MarketingFooter({
             <ul className="space-y-2 text-xs">
               <li>
                 <SiteLink href="/solutions"
-                  onNavigate={() => handleNav("/solutions")}
+                  onNavigate={() => onNavigate("/solutions")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Fine & Casual Dine
@@ -146,7 +141,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/solutions"
-                  onNavigate={() => handleNav("/solutions")}
+                  onNavigate={() => onNavigate("/solutions")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   QSR & Counter Service
@@ -154,7 +149,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/solutions/cafes"
-                  onNavigate={() => handleNav("/solutions/cafes")}
+                  onNavigate={() => onNavigate("/solutions/cafes")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Café & Artisanal Bakery
@@ -162,7 +157,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/solutions"
-                  onNavigate={() => handleNav("/solutions")}
+                  onNavigate={() => onNavigate("/solutions")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Cloud Kitchens
@@ -170,7 +165,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/roi"
-                  onNavigate={() => handleNav("/roi")}
+                  onNavigate={() => onNavigate("/roi")}
                   className="text-[#D97706] hover:text-[#FBBF24] transition font-semibold cursor-pointer"
                 >
                   Savings calculator.
@@ -187,7 +182,7 @@ export default function MarketingFooter({
             <ul className="space-y-2 text-xs">
               <li>
                 <SiteLink href="/about"
-                  onNavigate={() => handleNav("/about")}
+                  onNavigate={() => onNavigate("/about")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   About Aatmyam Pos
@@ -195,7 +190,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/resources"
-                  onNavigate={() => handleNav("/resources")}
+                  onNavigate={() => onNavigate("/resources")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Restaurant guides
@@ -203,7 +198,7 @@ export default function MarketingFooter({
               </li>
               <li>
                 <SiteLink href="/contact"
-                  onNavigate={() => handleNav("/contact")}
+                  onNavigate={() => onNavigate("/contact")}
                   className="text-[#E0E5DC] hover:text-[#6E8F45] transition cursor-pointer"
                 >
                   Book Walkthrough
