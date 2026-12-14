@@ -229,12 +229,58 @@ export class OfflineRepository {
     return this.db.shifts.where("tenantId").equals(tenantId).toArray();
   }
 
-  public async saveShifts(tenantId: string, items: any[]): Promise<void> {
-    const enriched = items.map((item) => this.enrichRecord(tenantId, item));
-    await this.db.transaction("rw", this.db.shifts, async () => {
+  public async saveShifts(tenantId: string, items: Omit<OfflineShift, "tenantId" | "updatedAt">[], staff?: {id:string}[]): Promise<void> {
+    await this.db.transaction("rw", [this.db.shifts, this.db.outbox], async () => {
+      const retained = new Map(items.map(s => [s.id, s]));
+      // A poll started before clock-out can return after its confirmation.
+      for (const previous of await this.getShifts(tenantId)) {
+        if (previous.status === "Completed" && retained.get(previous.id)?.status === "Active") {
+          retained.set(previous.id, previous);
+        }
+      }
+      for (const command of await this.getAllOutbox(tenantId)) {
+        if (command.entityType !== "shift" || ["SYNCED", "completed"].includes(command.status)) continue;
+        const start = command.payload;
+        const same = items.find(s => s.id === command.entityId);
+        const obsoleteStart = command.endpoint === "/api/shifts" && (
+          same || (staff && !staff.some(s => s.id === start.staffId)) ||
+          items.some(s => s.staffId === start.staffId && (s.status === "Active" || Date.parse(s.endTime || "") >= Date.parse(start.startTime)))
+        );
+        if (same?.status === "Completed" || obsoleteStart) {
+          await this.db.outbox.delete([tenantId, command.id] as any);
+        } else if (command.endpoint === "/api/shifts" && start.id && !retained.has(start.id)) {
+          retained.set(start.id, start);
+        }
+      }
       await this.db.shifts.where("tenantId").equals(tenantId).delete();
-      await this.db.shifts.bulkPut(enriched);
+      await this.db.shifts.bulkPut([...retained.values()].map(s => this.enrichRecord(tenantId, s)));
     });
+  }
+
+  public async applyShiftClosure(tenantId: string, closed: OfflineShift[], retiredStaffId?: string) {
+    await this.db.transaction("rw", [this.db.shifts, this.db.outbox, this.db.staff], async () => {
+      const affected = new Set(closed.map(s => s.id));
+      if (retiredStaffId) {
+        for (const shift of await this.getShifts(tenantId)) {
+          if (shift.staffId === retiredStaffId && shift.status === "Active") affected.add(shift.id);
+        }
+        await this.db.staff.delete([tenantId, retiredStaffId] as any);
+      }
+      for (const q of await this.getAllOutbox(tenantId)) {
+        if (q.entityType !== "shift" || ["SYNCED", "completed"].includes(q.status)) continue;
+        if (affected.has(q.entityId) || (retiredStaffId && q.payload?.staffId === retiredStaffId) ||
+            (q.endpoint === "/api/shifts" && closed.some(s => s.staffId === q.payload?.staffId && Date.parse(q.payload.startTime) <= Date.parse(s.endTime || "")))) {
+          affected.add(q.entityId);
+          await this.db.outbox.delete([tenantId, q.id] as any);
+        }
+      }
+      for (const id of affected) {
+        const key = [tenantId, id] as any;
+        if ((await this.db.shifts.get(key))?.status === "Active") await this.db.shifts.delete(key);
+      }
+      for (const shift of closed) await this.putShift(tenantId, shift);
+    });
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("veggiepos_realtime_event", {detail:{tenantId, entityType:"shift"}}));
   }
 
   public async putShift(tenantId: string, shift: any): Promise<void> {
@@ -818,17 +864,18 @@ export class OfflineRepository {
    * 2. Enqueues an outbox operation with idempotency key
    */
   public async recordShiftOffline(tenantId: string, shift: any): Promise<OfflineOutboxItem> {
-    await this.putShift(tenantId, shift);
-
-    const idempotencyKey = `ik_shift_${shift.id}`;
-    return this.enqueueOutbox(tenantId, {
-      entityType: "shift",
-      entityId: shift.id,
-      operationType: "CREATE",
-      payload: shift,
-      endpoint: "/api/shifts",
-      method: "POST",
-      idempotencyKey
+    return this.db.transaction("rw", [this.db.shifts, this.db.outbox], async () => {
+      await this.putShift(tenantId, shift);
+      const idempotencyKey = `ik_shift_${shift.id}`;
+      return this.enqueueOutbox(tenantId, {
+        entityType: "shift",
+        entityId: shift.id,
+        operationType: "CREATE",
+        payload: shift,
+        endpoint: "/api/shifts",
+        method: "POST",
+        idempotencyKey
+      });
     });
   }
 
@@ -896,7 +943,7 @@ export class OfflineRepository {
     if (data.staffList) await this.saveStaff(tenantId, data.staffList);
     if (data.orders) await this.saveOrders(tenantId, data.orders);
     if (data.customers) await this.saveCustomers(tenantId, data.customers);
-    if (data.shifts) await this.saveShifts(tenantId, data.shifts);
+    if (data.shifts) await this.saveShifts(tenantId, data.shifts, data.staffList);
     if (data.settings) await this.saveSettings(tenantId, data.settings);
 
     await this.updateSyncMetadata(tenantId, "all", { status: "synced" });

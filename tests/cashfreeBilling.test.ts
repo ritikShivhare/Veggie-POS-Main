@@ -3,13 +3,17 @@ import crypto from 'node:crypto';
 import {Database} from '../server/features/shared/database';
 import {getSubscription} from '../server/features/shared/subscription';
 import * as billing from '../server/features/billing/CashfreeBilling';
-import {CashfreeClient,verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
+import {CashfreeClient,validateCashfreeStartup,verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
 const tenant='test-cashfree',db=Database.getInstance();
 let gateway: any;
 const customer={name:'Test owner',email:'owner@example.com',phone:'9876543210'};
-beforeEach(()=>{(db as any).tablesByTenant[tenant]={};(db as any).objectsByTenant[tenant]={};(db as any).objectsByTenant['saas-admin']={};
+beforeEach(()=>{vi.stubEnv('CASHFREE_ENV','sandbox');(db as any).tablesByTenant[tenant]={};(db as any).objectsByTenant[tenant]={};(db as any).objectsByTenant['saas-admin']={};
  gateway={payments:vi.fn(async()=>[{payment_status:'SUCCESS',payment_amount:999,payment_currency:'INR',payment_time:new Date().toISOString()}]),refunds:vi.fn(async()=>[]),create:vi.fn(async (p:any)=>({...p,link_status:'ACTIVE',link_url:'https://payments-test.cashfree.com/links/test',link_amount_paid:0})),get:vi.fn(),cancel:vi.fn(async(id:string)=>({link_id:id,link_status:'CANCELLED'})),orders:vi.fn(async()=>({orders:[{order_id:'cashfree-order',order_status:'PAID',order_amount:999,order_currency:'INR'}]}))};});
-afterEach(()=>vi.unstubAllEnvs());
+afterEach(()=>{
+ vi.unstubAllEnvs();
+ vi.unstubAllGlobals();
+ vi.restoreAllMocks();
+});
 const create=(key='request-1',plan:'pro'|'enterprise'='pro')=>billing.createPaymentLink(tenant,plan,key,customer,gateway);
 function paid(link:any,extra={}){gateway.get.mockResolvedValue({link_id:link.id,link_status:'PAID',link_currency:'INR',link_amount:999,link_amount_paid:999,...extra});}
 describe('Cashfree billing boundary',()=>{
@@ -18,7 +22,83 @@ describe('Cashfree billing boundary',()=>{
   expect(verifyCashfreeSignature(raw,sig,ts,'secret')).toBe(true);expect(verifyCashfreeSignature(Buffer.from('{"price":999}'),sig,ts,'secret')).toBe(false);expect(verifyCashfreeSignature(raw,'bad',ts,'secret')).toBe(false);
  });
  it('does not make any network request without configured Cashfree mode and credentials',async()=>{
-  vi.stubEnv('CASHFREE_APP_ID','');await expect(new CashfreeClient().get('anything')).rejects.toMatchObject({status:503});
+  vi.stubEnv('CASHFREE_SANDBOX_APP_ID','');await expect(new CashfreeClient().get('anything')).rejects.toMatchObject({status:503});
+ });
+ it('rejects production credentials configured in sandbox before contacting Cashfree',async()=>{
+  vi.stubEnv('CASHFREE_PRODUCTION_APP_ID','production-app');
+  vi.stubEnv('CASHFREE_PRODUCTION_SECRET_KEY','production-secret');
+  const fetchMock=vi.fn();
+  vi.stubGlobal('fetch',fetchMock);
+  await expect(validateCashfreeStartup()).rejects.toThrow('other Cashfree environment');
+  expect(fetchMock).not.toHaveBeenCalled();
+ });
+ it('rejects credentials placed in the sandbox slots when Cashfree denies the read-only startup check',async()=>{
+  vi.stubEnv('CASHFREE_SANDBOX_APP_ID','wrong-mode-app');
+  vi.stubEnv('CASHFREE_SANDBOX_SECRET_KEY','wrong-mode-secret');
+  vi.stubEnv('CASHFREE_VALIDATION_LINK_ID','startup-link');
+  const fetchMock=vi.fn(async (_url:string,_init:RequestInit)=>new Response(null,{status:401}));
+  vi.stubGlobal('fetch',fetchMock);
+  vi.spyOn(console,'warn').mockImplementation(()=>{});
+  await expect(validateCashfreeStartup()).rejects.toMatchObject({code:'CASHFREE_ACCESS_DENIED'});
+  expect(fetchMock).toHaveBeenCalledExactlyOnceWith('https://sandbox.cashfree.com/pg/links/startup-link',expect.objectContaining({method:'GET'}));
+ });
+ it('accepts a sandbox validation link only from the configured host',async()=>{
+  vi.stubEnv('CASHFREE_SANDBOX_APP_ID','sandbox-app');
+  vi.stubEnv('CASHFREE_SANDBOX_SECRET_KEY','sandbox-secret');
+  vi.stubEnv('CASHFREE_VALIDATION_LINK_ID','startup-link');
+  vi.stubGlobal('fetch',vi.fn()
+   .mockResolvedValueOnce(Response.json({link_id:'startup-link',link_url:'https://payments-test.cashfree.com/links/test'}))
+   .mockResolvedValueOnce(Response.json({link_id:'startup-link',link_url:'https://payments.cashfree.com/links/live'})));
+  await expect(validateCashfreeStartup()).resolves.toBeUndefined();
+  await expect(validateCashfreeStartup()).rejects.toThrow('mismatched link or checkout environment');
+ });
+ it('rejects a production checkout URL during sandbox link creation',async()=>{
+  gateway.create.mockImplementationOnce(async (input:any)=>({...input,link_status:'ACTIVE',link_url:'https://payments.cashfree.com/links/live'}));
+  await expect(create()).rejects.toMatchObject({code:'INVALID_CHECKOUT_URL'});
+  expect(await billing.listPaymentLinks(tenant)).toMatchObject([{status:'CREATING'}]);
+  expect((await billing.listPaymentLinks(tenant))[0].url).toBeUndefined();
+ });
+ it('withholds a stored production URL from sandbox and rejects it during recovery',async()=>{
+  const link=await create();
+  const links=await db.getObject<Record<string,billing.PaymentLink>>(tenant,'cashfree_links');
+  links![link.id].url='https://payments.cashfree.com/links/live';
+  await db.saveObject(tenant,'cashfree_links',links);
+  expect((await billing.listPaymentLinks(tenant))[0].url).toBeUndefined();
+  gateway.get.mockResolvedValue({link_id:link.id,link_status:'ACTIVE',link_amount:999,link_currency:'INR',link_url:links![link.id].url});
+  await expect(create()).rejects.toMatchObject({code:'INVALID_CHECKOUT_URL'});
+ });
+ it('correlates a denied live creation request without exposing credentials or the response body', async () => {
+  vi.stubEnv('CASHFREE_ENV', 'production');
+  vi.stubEnv('CASHFREE_PRODUCTION_APP_ID', 'test-app-id');
+  vi.stubEnv('CASHFREE_PRODUCTION_SECRET_KEY', 'test-secret');
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+   Response.json({message:'private provider message'}, {status:403}));
+  vi.stubGlobal('fetch', fetchMock);
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  const request = new CashfreeClient().create({link_id:'test-id'});
+  const [url, init] = fetchMock.mock.calls[0];
+  const reference = new Headers(init.headers).get('x-request-id');
+  expect(url).toBe('https://api.cashfree.com/pg/links');
+  expect(reference).toMatch(/^[a-f0-9-]{36}$/);
+  await expect(request).rejects.toMatchObject({
+   code:'CASHFREE_ACCESS_DENIED',
+   message:expect.stringContaining(`Reference: ${reference}`),
+  });
+  expect(warn).toHaveBeenCalledExactlyOnceWith('[CASHFREE_REQUEST_FAILED]', {
+   mode:'production', operation:'create-link', providerStatus:403, reference,
+  });
+ });
+ it('uses link-not-found only for an exact link lookup', async () => {
+  vi.stubEnv('CASHFREE_ENV', 'production');
+  vi.stubEnv('CASHFREE_PRODUCTION_APP_ID', 'test-app-id');
+  vi.stubEnv('CASHFREE_PRODUCTION_SECRET_KEY', 'test-secret');
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, {status:404})));
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const client = new CashfreeClient();
+
+  await expect(client.create({link_id:'test-id'})).rejects.toMatchObject({code:'CASHFREE_UNAVAILABLE', status:503});
+  await expect(client.get('test-id')).rejects.toMatchObject({code:'CASHFREE_NOT_FOUND', status:404});
  });
  it('creates a server-priced 60 minute link, with no partial payment or outbound notifications',async()=>{
   const before=Date.now(),link=await create();const input=gateway.create.mock.calls[0][0];
@@ -159,5 +239,73 @@ describe('7.10 delayed and replayed Cashfree events',()=>{
   expect(subscription.financialReview).toBe(true);
   expect(subscription.plan).toBe('free');
   expect(await db.getObject(tenant,'cashfree_event:same-refund-raw-body')).toBeTruthy();
+ });
+});
+
+describe('Cashfree production cutover', () => {
+ it.each(['sandbox', undefined])('recognizes a legacy sandbox URL with legacy mode %s', async legacyMode => {
+  vi.stubEnv('CASHFREE_ENV', 'sandbox');
+  const sandboxLink = await create();
+  const links = await db.getObject<Record<string, billing.PaymentLink>>(tenant, 'cashfree_links');
+  delete links![sandboxLink.id].mode;
+  await db.saveObject(tenant, 'cashfree_links', links);
+
+  vi.stubEnv('CASHFREE_ENV', 'production');
+  vi.stubEnv('CASHFREE_LEGACY_ENV', legacyMode);
+  vi.stubEnv('APP_URL', 'https://pos.example.com/');
+  gateway.create.mockImplementationOnce(async (input: object) => ({
+   ...input,
+   link_status: 'ACTIVE',
+   link_url: 'https://payments.cashfree.com/links/live',
+  }));
+
+  const liveLink = await create();
+  expect(liveLink.mode).toBe('production');
+  expect(liveLink.id).not.toBe(sandboxLink.id);
+  expect(await billing.listPaymentLinks(tenant)).toEqual([liveLink]);
+  expect(gateway.create.mock.lastCall[0].link_meta).toEqual({
+   return_url: 'https://pos.example.com/login?checkout=return',
+   notify_url: 'https://pos.example.com/api/webhooks/cashfree',
+  });
+  await expect(billing.reconcilePayment(tenant, sandboxLink.id, gateway)).rejects.toMatchObject({status:404});
+  await billing.processCashfreeEvent({type:'PAYMENT_LINK_EVENT', data:{link_id:sandboxLink.id}}, 'sandbox-event', gateway);
+  expect(gateway.get).not.toHaveBeenCalled();
+  expect(gateway.cancel).not.toHaveBeenCalled();
+ });
+
+ it('leaves no pending intent when the production origin is invalid', async () => {
+  vi.stubEnv('CASHFREE_ENV', 'production');
+  vi.stubEnv('APP_URL', 'https://pos.example.com/settings');
+  await expect(create()).rejects.toMatchObject({code:'APP_URL_INVALID'});
+  expect(await billing.listPaymentLinks(tenant)).toEqual([]);
+  expect(gateway.create).not.toHaveBeenCalled();
+ });
+
+ it('recovers the checkout URL when reconciliation sees a link created before a timeout', async () => {
+  gateway.create.mockRejectedValueOnce(new Error('timeout'));
+  await expect(create()).rejects.toThrow('timeout');
+  const [pending] = await billing.listPaymentLinks(tenant);
+  const url = 'https://payments-test.cashfree.com/links/recovered';
+  gateway.get.mockResolvedValue({
+   link_id: pending.id, link_status: 'ACTIVE', link_currency: 'INR', link_amount: 999, link_url: url,
+  });
+  await expect(billing.reconcilePayment(tenant, pending.id, gateway)).resolves.toMatchObject({status:'ACTIVE', url});
+ });
+
+ it('keeps a missing intent pending before expiry, then resolves it during recovery without creating another link', async () => {
+  gateway.create.mockRejectedValueOnce(new Error('timeout'));
+  gateway.get.mockRejectedValue(Object.assign(new Error('not found'), {code:'CASHFREE_NOT_FOUND'}));
+  await expect(create()).rejects.toThrow('timeout');
+  const [pending] = await billing.listPaymentLinks(tenant);
+  await expect(billing.reconcilePayment(tenant, pending.id, gateway)).rejects.toMatchObject({code:'CHECKOUT_NOT_READY'});
+  await expect(create('request-2')).rejects.toMatchObject({code:'CHECKOUT_IN_PROGRESS'});
+  expect(gateway.create).toHaveBeenCalledTimes(1);
+
+  const links = await db.getObject<Record<string, billing.PaymentLink>>(tenant, 'cashfree_links');
+  links![pending.id].expiresAt = new Date(Date.now() - 1000).toISOString();
+  await db.saveObject(tenant, 'cashfree_links', links);
+  await expect(create()).resolves.toMatchObject({id:pending.id, status:'EXPIRED'});
+  expect(gateway.create).toHaveBeenCalledTimes(1);
+  await expect(create('request-2')).resolves.toMatchObject({status:'ACTIVE'});
  });
 });

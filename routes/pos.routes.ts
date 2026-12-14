@@ -103,9 +103,10 @@ router.put("/staff/:id", authMiddleware, requireRole("Owner"), async (req, res) 
       const sessions=await sessionService.getActiveSessions(tenantId);
       for(const session of sessions.filter(session=>session.userId===current.id)) await sessionService.revokeSession(tenantId,session.sessionId);
       Database.getInstance().afterCommit(()=>realtimeService.broadcastSyncUpdate(tenantId,"staff"));
-      return saved;
+      const closedShifts = await shiftRepo.closeInactive(tenantId, [saved], trx);
+      return {saved, closedShifts};
     });
-    res.json({ success: true, message: "Staff updated successfully.", data: publicStaff(updated) });
+    res.json({ success: true, message: "Staff updated successfully.", data: publicStaff(updated.saved), closedShifts: updated.closedShifts });
   } catch (error: any) {
     handleApiError(res, error);
   }
@@ -114,11 +115,16 @@ router.put("/staff/:id", authMiddleware, requireRole("Owner"), async (req, res) 
 router.delete("/staff/:id", authMiddleware, requireRole("Owner"), async (req, res) => {
   const tenantId = (req as any).tenantId;
   try {
-    const current=await staffRepo.getById(tenantId,req.params.id);
-    if(!current) return res.status(404).json({success:false,error:"NOT_FOUND"});
-    if(current.role==="Owner") return res.status(400).json({success:false,error:"OWNER_REQUIRED"});
-    await staffRepo.update(tenantId,{id:current.id,status:"inactive"} as any, current.version);
-    res.json({ success: true, message: "Staff deleted successfully." });
+    const closedShifts = await Database.getInstance().runTransaction(tenantId, async trx => {
+      const current = await staffRepo.getById(tenantId, req.params.id);
+      if (!current) throw Object.assign(new Error("Staff member not found."), {status:404, code:"NOT_FOUND"});
+      if (current.role === "Owner") throw Object.assign(new Error("Owner access cannot be removed."), {status:400, code:"OWNER_REQUIRED"});
+      const saved = await staffRepo.update(tenantId, {id:current.id, status:"inactive"} as any, current.version, trx);
+      const closed = await shiftRepo.closeInactive(tenantId, [saved], trx);
+      Database.getInstance().afterCommit(() => realtimeService.broadcastSyncUpdate(tenantId, "staff"));
+      return closed;
+    });
+    res.json({success:true, message:"Staff deleted successfully.", closedShifts});
   } catch (error: any) {
     handleApiError(res, error);
   }
@@ -460,8 +466,9 @@ router.delete("/customers/:id", authMiddleware, requireRole("Owner"), async (req
 router.get("/shifts", authMiddleware, async (req, res) => {
   const tenantId = (req as any).tenantId;
   try {
-    const data = await shiftRepo.getAll(tenantId);
-    res.json({ success: true, data });
+    const shifts = await shiftRepo.getAll(tenantId) || [];
+    const {role, userId} = (req as any).session;
+    res.json({success:true, data:publicState({shifts}, role, [], userId).shifts});
   } catch (error: any) {
     handleApiError(res, error);
   }
@@ -475,19 +482,46 @@ router.post("/shifts", authMiddleware, idempotencyMiddleware, async (req, res) =
     if(req.body.status!=="Active") return res.status(400).json({success:false,error:"INVALID_SHIFT"});
     finiteAmount(req.body.openingCash ?? 0,"Opening cash");
     if(!isCurrency(req.body.openingCash??0))return res.status(400).json({success:false,error:"INVALID_CASH_AMOUNT"});
-    const existingShifts = await shiftRepo.getAll(tenantId);
-    if (existingShifts.some(s => s.staffId === req.body.staffId && s.status === "Active" && !s.endTime)) {
-      return res.status(409).json({success:false,error:"ACTIVE_SHIFT_EXISTS",message:"This staff member already has an active duty shift. Close it before starting another."});
-    }
-    await shiftRepo.add(tenantId, {...req.body,status:"Active",startTime:new Date().toISOString(),staffName:session.userName,role:session.role});
-    const savedShift = await shiftRepo.getById(tenantId, req.body.id);
-    try {
-      realtimeService.broadcastToTenant(tenantId, "shift:updated", { entityId: req.body.id, slice: "shifts" });
-    } catch {}
-    res.json({ success: true, message: "Shift details saved.", data: savedShift || req.body });
+    const savedShift = await Database.getInstance().runTransaction(tenantId, async trx => {
+      const member = await staffRepo.getById(tenantId, req.body.staffId);
+      if (!member || !isActiveStaff(member)) throw Object.assign(new Error("Staff member is inactive."), {status:409, code:"STAFF_INACTIVE"});
+      const shifts = await shiftRepo.getAll(tenantId) || [];
+      const same = shifts.find(s => s.id === req.body.id);
+      if (same && same.staffId === member.id) return same;
+      const active = shifts.find(s => s.staffId === member.id && s.status === "Active" && !s.endTime);
+      if (active) {
+        throw Object.assign(new Error("This staff member already has an active duty shift. Close it before starting another."), {status:409, code:"ACTIVE_SHIFT_EXISTS", shift:active});
+      }
+      const superseding = shifts.find(s => s.staffId === member.id && s.endTime && Date.parse(s.endTime) >= Date.parse(req.body.startTime));
+      if (superseding) throw Object.assign(new Error("This clock-in predates a completed shift."), {code:"SHIFT_START_SUPERSEDED", shift:superseding});
+      await shiftRepo.add(tenantId, {...req.body,status:"Active",startTime:new Date().toISOString(),staffName:member.name,role:member.role}, trx);
+      Database.getInstance().afterCommit(() => realtimeService.broadcastSyncUpdate(tenantId, "shifts"));
+      return shiftRepo.getById(tenantId, req.body.id);
+    });
+    res.json({success:true, data:savedShift});
   } catch (error: any) {
+    if (["STAFF_INACTIVE", "ACTIVE_SHIFT_EXISTS", "SHIFT_START_SUPERSEDED"].includes(error.code)) {
+      return res.status(409).json({success:false, error:error.code, message:error.message, shift:error.shift});
+    }
     handleApiError(res, error);
   }
+});
+
+router.post("/shifts/:id/end", authMiddleware, async (req, res) => {
+  const {tenantId, session} = req as any;
+  try {
+    const shift = await Database.getInstance().runTransaction(tenantId, async trx => {
+      const current = await shiftRepo.getById(tenantId, req.params.id);
+      if (!current) throw Object.assign(new Error("Shift not found."), {status:404, code:"SHIFT_NOT_FOUND"});
+      if (current.staffId !== session.userId) throw Object.assign(new Error("Forbidden."), {status:403});
+      if (current.status === "Completed") return current;
+      if (current.role === "Cashier" || session.role === "Cashier") throw Object.assign(new Error("Submit the drawer cash count to end this shift."), {status:400});
+      const closed = await shiftRepo.update(tenantId, {...current, status:"Completed", endTime:new Date().toISOString()}, undefined, trx);
+      Database.getInstance().afterCommit(() => realtimeService.broadcastSyncUpdate(tenantId, "shifts"));
+      return closed;
+    });
+    res.json({success:true, shift});
+  } catch (error) { handleApiError(res, error); }
 });
 
 router.post("/shifts/bulk",authMiddleware,(_req,res)=>res.status(400).json({success:false,error:"BUSINESS_COMMAND_REQUIRED"}));
@@ -920,7 +954,8 @@ router.post("/shifts/:id/close-blind", authMiddleware, rateLimit({windowMs:15*60
       (activeShift as any).managerOverrideBy = managerName;
     }
 
-    await shiftRepo.update(tenantId, activeShift);
+    const closed = await shiftRepo.update(tenantId, activeShift);
+    Database.getInstance().afterCommit(() => realtimeService.broadcastSyncUpdate(tenantId, "shifts"));
 
     // Log Audit Trail Entry
     if (variance !== 0) {
@@ -953,7 +988,7 @@ router.post("/shifts/:id/close-blind", authMiddleware, rateLimit({windowMs:15*60
     return {status:200,body:{
       success: true,
       message: `Shift closed successfully! ${variance !== 0 ? `Cash Variance (INR ${variance}) override recorded.` : "Drawer cash balanced perfectly."}`,
-      shift: activeShift,
+      shift: closed,
       expectedCash,
       physicalCashCount: physicalCount,
       variance

@@ -60,10 +60,24 @@ it("opens a guide through its native link and restores the resource list on brow
   expect(location.pathname).toBe("/resources/restaurant-pos-cost-guide");
   expect(host.querySelector("main article")).not.toBeNull();
   expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://www.aatmyampos.in/resources/restaurant-pos-cost-guide");
+  vi.mocked(window.scrollTo).mockClear();
   await act(async () => {
     history.back();
     await new Promise(resolve => window.addEventListener("popstate", resolve, { once: true }));
   });
   expect(location.pathname).toBe("/resources");
+  expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, top: 0, behavior: "instant" });
   expect(host.querySelector('a[href="/resources/restaurant-pos-cost-guide"]')).not.toBeNull();
+});
+
+it("opens the next marketing page at the top without an animated scroll", async () => {
+  await render("/");
+  vi.mocked(window.scrollTo).mockClear();
+  const pricing = host.querySelector<HTMLAnchorElement>('footer a[href="/pricing"]')!;
+  await act(async () => pricing.click());
+  expect(location.pathname).toBe("/pricing");
+  expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, top: 0, behavior: "instant" });
+  vi.mocked(window.scrollTo).mockClear();
+  await act(async () => host.querySelector<HTMLAnchorElement>('footer a[href="/pricing"]')!.click());
+  expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, top: 0, behavior: "instant" });
 });

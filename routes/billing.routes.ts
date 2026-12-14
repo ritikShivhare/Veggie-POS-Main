@@ -4,7 +4,7 @@ import {authMiddleware,requireRole,staffRepo,orderRepo,idempotencyMiddleware,fin
 import {handleApiError} from '../server/features/shared/database';
 import {getSubscription,getPlanLimits,subscriptionUsage,startTrial,selectFreeStaff} from '../server/features/billing/SubscriptionLifecycle';
 import {createPaymentLink,listPaymentLinks,reconcilePayment,processCashfreeEvent} from '../server/features/billing/CashfreeBilling';
-import {verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
+import {CashfreeClient,verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
 const router=express.Router();
 router.get('/billing/subscription',authMiddleware,requireRole('Owner','Manager'),async(req,res)=>{
  try{const tenant=(req as any).tenantId,sub=await getSubscription(tenant);
@@ -39,8 +39,9 @@ const logCashfreeWebhookReject=(category:'WEBHOOK_NOT_CONFIGURED'|'INVALID_SIGNA
 };
 router.post('/webhooks/cashfree',async(req,res)=>{
  const sig=req.headers['x-webhook-signature'],ts=req.headers['x-webhook-timestamp'];
- if(!process.env.CASHFREE_SECRET_KEY) {logCashfreeWebhookReject('WEBHOOK_NOT_CONFIGURED');return res.status(503).json({success:false,error:'WEBHOOK_NOT_CONFIGURED'});}
- if(typeof sig!=='string' || typeof ts!=='string' || !verifyCashfreeSignature(req.body,sig,ts,process.env.CASHFREE_SECRET_KEY)) {logCashfreeWebhookReject('INVALID_SIGNATURE');return res.status(400).json({success:false,error:'INVALID_SIGNATURE'});}
+ let secret: string;
+ try { ({secret} = new CashfreeClient().configuration()); } catch {logCashfreeWebhookReject('WEBHOOK_NOT_CONFIGURED');return res.status(503).json({success:false,error:'WEBHOOK_NOT_CONFIGURED'});}
+ if(typeof sig!=='string' || typeof ts!=='string' || !verifyCashfreeSignature(req.body,sig,ts,secret)) {logCashfreeWebhookReject('INVALID_SIGNATURE');return res.status(400).json({success:false,error:'INVALID_SIGNATURE'});}
  try{const event=JSON.parse(req.body.toString('utf8'));const hash=crypto.createHash('sha256').update(req.body).digest('hex');await processCashfreeEvent(event,hash);res.json({received:true});}catch(error){
   const category=error instanceof SyntaxError?'INVALID_JSON':(error && typeof error==='object' && 'code' in error && error.code==='UNKNOWN_PAYMENT'?'UNKNOWN_PAYMENT':'PROCESSING_ERROR');
   logCashfreeWebhookReject(category);

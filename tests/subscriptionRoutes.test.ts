@@ -50,7 +50,7 @@ describe('lifecycle command boundaries',()=>{
   expect((await db.getObject<any>(tenant,'ai_report_usage')).count).toBe(5);
  });
  it('rejects unsigned Cashfree webhook before accessing payment state and retires mock billing',async()=>{
-  vi.stubEnv('CASHFREE_SECRET_KEY','test-key');try{expect((await request('/webhooks/cashfree',{type:'PAYMENT_LINK_EVENT'})).status).toBe(400);}finally{vi.unstubAllEnvs();}
+  vi.stubEnv('CASHFREE_ENV','sandbox');vi.stubEnv('CASHFREE_SANDBOX_APP_ID','test-app');vi.stubEnv('CASHFREE_SANDBOX_SECRET_KEY','test-key');try{expect((await request('/webhooks/cashfree',{type:'PAYMENT_LINK_EVENT'})).status).toBe(400);}finally{vi.unstubAllEnvs();}
   expect((await request('/billing/mock-payment-success',{plan:'enterprise'})).status).toBe(404);
  });
 });

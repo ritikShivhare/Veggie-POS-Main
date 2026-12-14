@@ -35,3 +35,6 @@ jobs:
 
       - name: Verify Full-Stack Build Compilation
         run: npm run build
+
+      - name: Build Cloudflare Pages marketing site
+        run: npm run build:marketing

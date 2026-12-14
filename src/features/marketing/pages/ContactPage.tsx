@@ -93,7 +93,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
     const submittedDetails = { ...formData };
     setIsSubmitting(true);
     setSubmitError(null);
-    const timeout = window.setTimeout(() => request.abort(), 15_000);
+    const timeout = window.setTimeout(() => request.abort(), import.meta.env.MODE === "pages" ? 90_000 : 15_000);
 
     try {
       const res = await fetch("/api/leads/walkthrough", {

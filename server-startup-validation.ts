@@ -1,3 +1,4 @@
+import {validateCashfreeStartup} from './server/features/billing/CashfreeClient';
 import {Database} from './server/features/shared/database';
 export function deploymentConfigurationErrors():string[] {
   const errors:string[]=[];
@@ -10,10 +11,14 @@ export function deploymentConfigurationErrors():string[] {
   return errors;
 }
 export async function validateStartup():Promise<void> {
-  if(process.env.NODE_ENV!=='production' && process.env.APP_ENV!=='production') return;
+  if(process.env.NODE_ENV!=='production' && process.env.APP_ENV!=='production') {
+    await validateCashfreeStartup();
+    return;
+  }
   const errors=deploymentConfigurationErrors();if(errors.length) throw new Error('Deployment configuration: '+errors.join(' '));
   const client=Database.getInstance().getSupabaseClient();
   await checkDatabaseSchema(client);
+  await validateCashfreeStartup();
 }
 
 /** Keep transport/pool failures distinct from genuinely missing migrations. */

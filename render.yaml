@@ -33,10 +33,12 @@ services:
       - key: VITE_SUPABASE_ANON_KEY
         sync: false
       - key: CASHFREE_ENV
-        value: sandbox
-      - key: CASHFREE_APP_ID
         sync: false
-      - key: CASHFREE_SECRET_KEY
+      - key: CASHFREE_PRODUCTION_APP_ID
+        sync: false
+      - key: CASHFREE_PRODUCTION_SECRET_KEY
+        sync: false
+      - key: CASHFREE_VALIDATION_LINK_ID
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
