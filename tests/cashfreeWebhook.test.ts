@@ -108,10 +108,15 @@ function mockProviderPayment(status: 'PAID' | 'PARTIALLY_PAID', paymentStatus = 
 }
 
 describe('Cashfree production webhook', () => {
-  it('acknowledges the signed dashboard sample without writing billing state or extending access', async () => {
+  it.each([
+    {link_status: 'PARTIALLY_PAID', link_partial_payments: true},
+    {link_status: 'ACTIVE', link_partial_payments: false},
+    {link_status: 'CANCELLED', link_partial_payments: false},
+    {link_status: 'EXPIRED', link_partial_payments: false},
+  ])('acknowledges a signed sandbox sample without writing billing state or extending access (%j)', async status => {
     const before = await db.getObject(tenant, 'subscription_v1');
     const write = vi.spyOn(db, 'saveObject');
-    const response = await send(validationEvent);
+    const response = await send({...validationEvent, data: {...validationEvent.data, ...status}});
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({received: true});
     expect(gateway).not.toHaveBeenCalled();
@@ -133,7 +138,9 @@ describe('Cashfree production webhook', () => {
     {link_url: 'https://payments-test.cashfree.com.example.org/links/sample'},
     {link_id: linkId},
     {link_partial_payments: false},
-  ])('retries an unknown partial link when the sandbox example checks fail (%j)', async changes => {
+    {link_status: 'PAID'},
+    {link_status: 'UNRECOGNIZED'},
+  ])('retries an unmapped link when the sandbox example checks fail (%j)', async changes => {
     const response = await send({...validationEvent, data: {...validationEvent.data, ...changes}});
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({success: false, error: 'PAYMENT_MAPPING_PENDING'});

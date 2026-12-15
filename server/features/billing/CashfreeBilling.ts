@@ -5,6 +5,7 @@ import {CashfreeClient,type CashfreeGateway} from './CashfreeClient';
 import {activatePaidPlan,flagFinancialReview,getSubscription,entitlementError} from './SubscriptionLifecycle';
 const db=()=>Database.getInstance();
 const paymentLinkIdPrefix = 'aat_';
+const nonPaidLinkStatuses = new Set(['ACTIVE', 'CANCELLED', 'EXPIRED', 'PARTIALLY_PAID']);
 type CashfreeMode = 'sandbox' | 'production';
 export interface PaymentLink {
  id:string;tenantId:string;plan:'pro'|'enterprise';amount:number;requestId:string;createdAt:string;expiresAt:string;
@@ -125,7 +126,7 @@ export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeG
    if(!current.activated) await activatePaidPlan(tenant,current.plan,paidAt,id);
    current.activated=true;current.orderIds=[paidOrder.order_id];current.status='PAID';
   } else if(current.status!=='PAID') {
-   if(!['ACTIVE','CANCELLED','EXPIRED','PARTIALLY_PAID'].includes(provider.link_status)) throw fail('RECONCILIATION_FAILED','Unknown Cashfree link status.');
+   if(!nonPaidLinkStatuses.has(provider.link_status)) throw fail('RECONCILIATION_FAILED','Unknown Cashfree link status.');
    current.status=provider.link_status;
   }
   await db().saveObject(tenant,'cashfree_links',all);return current;
@@ -143,10 +144,11 @@ export async function processCashfreeEvent(event:any,eventHash:string,gateway:Ca
   const id = data?.link_id;
   const mapping = typeof id === 'string' && id ? await db().getObject<{restaurantId:string}>('saas-admin',`cashfree_link:${id}`) : null;
   if (!mapping) {
-   // The signed Payment Link example uses a sandbox checkout and a link ID outside our namespace.
+   // A signed sandbox checkout outside our link namespace can be acknowledged without reconciliation.
    // https://www.cashfree.com/docs/api-reference/payments/latest/payment-links/webhooks
    if (cashfreeMode() === 'production' && typeof id === 'string' && id && !id.startsWith(paymentLinkIdPrefix)
-     && data.link_status === 'PARTIALLY_PAID' && data.link_partial_payments === true && checkoutUrlMode(data.link_url) === 'sandbox') return;
+     && checkoutUrlMode(data.link_url) === 'sandbox' && nonPaidLinkStatuses.has(data.link_status)
+     && (data.link_status !== 'PARTIALLY_PAID' || data.link_partial_payments === true)) return;
    throw fail('UNKNOWN_PAYMENT','Payment link mapping is not ready; retry required.',503);
   }
   // A mapped partial notification still reconciles the latest provider state.
