@@ -176,6 +176,15 @@ describe('Cashfree production webhook', () => {
     expect(gateway).not.toHaveBeenCalled();
   });
 
+  it('retries a missing provider link on a signed payment event without retiring the owner checkout', async () => {
+    const link = await seedLink();
+    gateway.mockResolvedValueOnce(Response.json({message:'Payment link was not found'}, {status:404}));
+    const response = await send(linkEvent());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({error:'PAYMENT_VERIFICATION_FAILED'});
+    expect(await db.getObject(tenant,'cashfree_links')).toEqual({[link.id]:link});
+  });
+
   it('reconciles a mapped partial payment without extending the subscription or activating the invoice', async () => {
     await seedLink();
     mockProviderPayment('PARTIALLY_PAID');

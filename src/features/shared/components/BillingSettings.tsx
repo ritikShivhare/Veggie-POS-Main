@@ -3,7 +3,7 @@ import {ApiClient} from '../services/api';
 import {PLAN_LIMITS} from '../../../../shared/planCatalog';
 interface BillingSettingsProps {tenantId:string}
 export function BillingSettings({tenantId}:BillingSettingsProps){
- const [data,setData]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState('');
+ const [data,setData]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[notice,setNotice]=useState('');
  const [reasons,setReasons]=useState<Record<string,string>>({});
  const [customer,setCustomer]=useState({name:'',email:'',phone:''}),[selected,setSelected]=useState<string[]>([]);
  const headers=()=>({'Content-Type':'application/json','x-session-id':ApiClient.getSessionId() || ''});
@@ -12,18 +12,21 @@ export function BillingSettings({tenantId}:BillingSettingsProps){
   const json=await response.json();if(!response.ok || !json.success) throw new Error(json.message || json.error || 'Request failed. Please retry.');return json;
  }
  async function refresh(){try{const json=await api('subscription');setData(json);setSelected((json.staffOptions || []).filter((s:any)=>s.status==null || String(s.status).toLowerCase()==='active').map((s:any)=>s.id));}catch(e:any){setError(e.message);}}
- useEffect(()=>{setData(null);setError('');void refresh();},[tenantId]);
- async function action(name:string,work:()=>Promise<void>){setBusy(name);setError('');try{await work();await refresh();}catch(e:any){setError(e.message);await refresh();}finally{setBusy('');}}
+ useEffect(()=>{setData(null);setError('');setNotice('');void refresh();},[tenantId]);
+ async function action(name:string,work:()=>Promise<void>){setBusy(name);setError('');setNotice('');try{await work();await refresh();}catch(e:any){setError(e.message);await refresh();}finally{setBusy('');}}
  const sub=data?.subscription,usage=data?.usage,limits=data?.limits;
  const pending=data?.links?.find((l:any)=>['ACTIVE','CREATING','CANCEL_PENDING'].includes(l.status));
+ const expiredCheckoutMessage = 'This checkout has expired. Select a plan to create a new payment link.';
  const startCheckout=(plan:string)=>action(plan,async()=>{
   const key=pending?.status==='CREATING'?pending.requestId:ApiClient.generateIdempotencyKey('cashfree');
   const result=await api('create-checkout-session',{plan,customer},key);
-  if(result.url) window.location.assign(result.url);
+  if(result.link?.status==='EXPIRED') setNotice(expiredCheckoutMessage);
+  else if(result.url) window.location.assign(result.url);
  });
  return <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 space-y-5 text-sm text-slate-700">
   <h2 className="text-base font-bold text-slate-800 border-b border-slate-100 pb-3">Subscription & Billing</h2>
   {error && <p role="alert" className="bg-rose-50 text-rose-700 p-3 rounded">{error}</p>}
+  {notice && <p role="status" className="rounded bg-slate-50 p-3">{notice}</p>}
   {!data ? <button onClick={refresh}>Load subscription</button> : <>
    <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-2">
     <strong className="text-sm font-bold text-slate-800">{sub.trialEndsAt?'14-day trial':PLAN_LIMITS[sub.plan as keyof typeof PLAN_LIMITS]?.label}</strong>
@@ -67,7 +70,10 @@ export function BillingSettings({tenantId}:BillingSettingsProps){
     <p className="font-medium text-slate-800">Payment in progress</p>
     <div className="flex flex-wrap gap-4">
      {!sub.financialReview && pending.url && pending.status==='ACTIVE' && Date.parse(pending.expiresAt)>Date.now() && <a href={pending.url} target="_blank" rel="noreferrer" className="text-blue-700 underline">Continue payment</a>}
-     <button disabled={!!busy} className="text-blue-700 underline disabled:opacity-50" onClick={()=>action('check',async()=>{await api('check-payment-status',{linkId:pending.id});})}>Check Payment Status</button>
+     <button disabled={!!busy} className="text-blue-700 underline disabled:opacity-50" onClick={()=>action('check',async()=>{
+      const result=await api('check-payment-status',{linkId:pending.id});
+      if(result.link?.status==='EXPIRED') setNotice(expiredCheckoutMessage);
+     })}>Check Payment Status</button>
     </div>
    </div>}
   </>}

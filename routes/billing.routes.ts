@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import {authMiddleware,requireRole,staffRepo,orderRepo,idempotencyMiddleware,financialTransactionService} from '../server/context';
 import {handleApiError} from '../server/features/shared/database';
 import {getSubscription,getPlanLimits,subscriptionUsage,startTrial,selectFreeStaff} from '../server/features/billing/SubscriptionLifecycle';
-import {createPaymentLink,listPaymentLinks,reconcilePayment,processCashfreeEvent} from '../server/features/billing/CashfreeBilling';
+import {checkPaymentStatus,createPaymentLink,listPaymentLinks,processCashfreeEvent} from '../server/features/billing/CashfreeBilling';
 import {verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
 const router=express.Router();
 router.get('/billing/subscription',authMiddleware,requireRole('Owner','Manager'),async(req,res)=>{
@@ -30,7 +30,7 @@ router.post('/billing/create-checkout-session',authMiddleware,requireRole('Owner
 });
 router.post('/billing/check-payment-status',authMiddleware,requireRole('Owner'),async(req,res)=>{
  try{if(typeof req.body.linkId!=='string') return res.status(400).json({success:false,error:'LINK_ID_REQUIRED'});
-  const tenant=(req as any).tenantId;res.json({success:true,link:await reconcilePayment(tenant,req.body.linkId),subscription:await getSubscription(tenant)});}catch(error){handleApiError(res,error);}
+  const tenant=(req as any).tenantId;res.json({success:true,link:await checkPaymentStatus(tenant,req.body.linkId),subscription:await getSubscription(tenant)});}catch(error){handleApiError(res,error);}
 });
 router.post('/billing/create-portal-session',authMiddleware,requireRole('Owner'),(_req,res)=>res.status(410).json({success:false,error:'STRIPE_RETIRED',message:'Use Check Payment Status or select a Cashfree plan.'}));
 function cashfreeFailureCategory(error: unknown) {

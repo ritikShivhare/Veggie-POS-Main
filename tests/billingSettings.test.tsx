@@ -18,6 +18,24 @@ it('shows matching Owner-plus-staff limits and checks payment on backend before 
  expect(network).toHaveBeenCalledWith('/api/billing/check-payment-status',expect.objectContaining({method:'POST',credentials:'include',body:JSON.stringify({linkId:'invoice-1'})}));
  expect(host.textContent).not.toContain('Inventory is read-only');
 });
+it.each(['Recover checkout','Check Payment Status'])('offers a fresh payment link after %s expires the pending checkout',async action=>{
+ const pending = {...data.links[0],status:'CREATING',requestId:'old-checkout'};
+ network.mockResolvedValueOnce(reply({...data,links:[pending]}));
+ await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
+ const button = (label:string) => Array.from(host.querySelectorAll('button')).find(b=>b.textContent===label);
+ network.mockResolvedValueOnce(reply({success:true,link:{...pending,status:'EXPIRED'}}))
+  .mockResolvedValue(reply({...data,links:[{...pending,status:'EXPIRED'}]}));
+ await act(async()=>button(action)!.click());
+ expect(host.textContent).toContain('This checkout has expired. Select a plan to create a new payment link.');
+ expect(button('Recover checkout')).toBeUndefined();
+ expect(button('Check Payment Status')).toBeUndefined();
+ network.mockClear();
+ network.mockResolvedValueOnce(reply({success:true,link:{status:'CREATING'}}));
+ await act(async()=>button('Pay with Cashfree')!.click());
+ expect(network).toHaveBeenCalledWith('/api/billing/create-checkout-session',expect.objectContaining({
+  headers:expect.objectContaining({'Idempotency-Key':'checkout-ui-test'}),
+ }));
+});
 it('shows fetch errors and never invents an active/free subscription on failure',async()=>{
  network.mockResolvedValue(reply({success:false,message:'Database temporarily unavailable'},false));await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
  expect(host.querySelector('[role="alert"]')?.textContent).toContain('Database temporarily unavailable');expect(host.textContent).not.toContain('Free Starter');

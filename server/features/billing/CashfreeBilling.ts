@@ -6,10 +6,13 @@ import {activatePaidPlan,flagFinancialReview,getSubscription,entitlementError} f
 const db=()=>Database.getInstance();
 const paymentLinkIdPrefix = 'aat_';
 const nonPaidLinkStatuses = new Set(['ACTIVE', 'CANCELLED', 'EXPIRED', 'PARTIALLY_PAID']);
+const pendingLinkStatuses = new Set(['ACTIVE', 'CREATING', 'CANCEL_PENDING']);
+// Cover the create request and its follow-up lookup before treating a missing attempt as stale.
+const createAttemptGraceMs = 60_000;
 type CashfreeMode = 'sandbox' | 'production';
 export interface PaymentLink {
  id:string;tenantId:string;plan:'pro'|'enterprise';amount:number;requestId:string;createdAt:string;expiresAt:string;
- status:string;mode?:CashfreeMode;url?:string;activated?:boolean;orderIds?:string[];reversed?:boolean;
+ status:string;mode?:CashfreeMode;url?:string;activated?:boolean;orderIds?:string[];reversed?:boolean;createAttemptAt?:number;
 }
 const fail=(code:string,message:string,status=409)=>Object.assign(new Error(message),{code,status});
 const load=async(tenant:string)=>(await db().getObject<Record<string,PaymentLink>>(tenant,'cashfree_links')) || {};
@@ -29,6 +32,24 @@ function isCurrentMode(link: PaymentLink): boolean {
  return mode !== undefined && linkMode === mode;
 }
 const currentLinks = (links: Record<string, PaymentLink>) => Object.values(links).filter(isCurrentMode);
+function isPendingCheckout(link: PaymentLink): boolean {
+ return pendingLinkStatuses.has(link.status) && !link.activated && !link.reversed && !link.orderIds?.length;
+}
+function hasRecentCreateAttempt(link: PaymentLink, now: number): boolean {
+ const attemptAt = link.createAttemptAt ?? Date.parse(link.createdAt);
+ return link.status === 'CREATING' && now < Date.parse(link.expiresAt) && now < attemptAt + createAttemptGraceMs;
+}
+async function expirePendingCheckout(tenant: string, id: string, canExpire: (link: PaymentLink) => boolean): Promise<PaymentLink> {
+ return db().runTransaction(tenant,async()=>{
+  const all = await load(tenant), current = all[id];
+  if (!current) throw fail('NOT_FOUND','Payment link not found.',404);
+  if (isPendingCheckout(current) && canExpire(current)) {
+   current.status = 'EXPIRED';
+   await db().saveObject(tenant,'cashfree_links',all);
+  }
+  return current;
+ });
+}
 export async function listPaymentLinks(tenant:string){return currentLinks(await load(tenant)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));}
 async function indexLink(link:PaymentLink) {
  await db().runTransaction('saas-admin',async()=>{
@@ -39,16 +60,22 @@ async function indexLink(link:PaymentLink) {
 }
 export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',requestId:string,customer:{name:string;email:string;phone:string},gateway:CashfreeGateway=new CashfreeClient()):Promise<PaymentLink> {
  if(!['pro','enterprise'].includes(plan) || !/^[\w-]{8,100}$/.test(requestId)) throw fail('INVALID_CHECKOUT','Invalid plan or request identifier.',400);
- if(!customer || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email) || !/^[6-9]\d{9}$/.test(customer.phone) || typeof customer.name!=='string' || !customer.name.trim() || customer.name.length>100) throw fail('INVALID_CUSTOMER','Enter a valid name, email and Indian mobile number.',400);
  const mode = cashfreeMode();
  if (!mode) throw fail('PAYMENT_GATEWAY_UNAVAILABLE','Cashfree is not configured. Contact the service owner.',503);
+ const links = currentLinks(await load(tenant));
+ const recovery = links.find(l=>l.requestId===requestId && l.status==='CREATING' && !hasRecentCreateAttempt(l,Date.now()));
+ if(recovery){
+  if(recovery.plan!==plan) throw fail('IDEMPOTENCY_CONFLICT','This request identifier was used for another plan.');
+  return checkPaymentStatus(tenant,recovery.id,gateway);
+ }
+ if(!customer || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email) || !/^[6-9]\d{9}$/.test(customer.phone) || typeof customer.name!=='string' || !customer.name.trim() || customer.name.length>100) throw fail('INVALID_CUSTOMER','Enter a valid name, email and Indian mobile number.',400);
  const sub=await getSubscription(tenant);if(sub.financialReview) throw entitlementError('FINANCIAL_REVIEW','Contact support to resolve Financial Review before paying again.');
  // First reconcile/cancel all prior pending links outside CAS retries. A stale concurrent
  // creator is fenced below by the active intent pointer and cannot create a second link.
- const prior=currentLinks(await load(tenant)).find(l=>['ACTIVE','CREATING','CANCEL_PENDING'].includes(l.status) && l.requestId!==requestId);
+ const prior=links.find(l=>pendingLinkStatuses.has(l.status) && l.requestId!==requestId);
  if(prior){
-  if(prior.status==='CREATING') throw fail('CHECKOUT_IN_PROGRESS','A checkout is being recovered. Check its payment status before creating another link.');
-  const current=await reconcilePayment(tenant,prior.id,gateway);
+  if(hasRecentCreateAttempt(prior,Date.now())) throw fail('CHECKOUT_IN_PROGRESS','A checkout is being recovered. Check its payment status before creating another link.');
+  const current=await checkPaymentStatus(tenant,prior.id,gateway);
   if(current.status==='PAID') throw fail('PAYMENT_ALREADY_RECEIVED','Payment was received. Refresh your subscription before choosing another plan.');
   if(current.status==='ACTIVE') {
    await db().runTransaction(tenant,async()=>{const all=await load(tenant);if(all[prior.id]?.status==='ACTIVE'){all[prior.id].status='CANCEL_PENDING';await db().saveObject(tenant,'cashfree_links',all);}});
@@ -62,15 +89,26 @@ export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',re
   if((await getSubscription(tenant)).financialReview) throw entitlementError('FINANCIAL_REVIEW','Resolve Financial Review before paying again.');
   const all=await load(tenant),links=currentLinks(all),same=links.find(l=>l.requestId===requestId);
   if(same){if(same.plan!==plan) throw fail('IDEMPOTENCY_CONFLICT','This request identifier was used for another plan.');return same;}
-  if(links.some(l=>['CREATING','ACTIVE','CANCEL_PENDING'].includes(l.status))) throw fail('CHECKOUT_IN_PROGRESS','An existing checkout must finish or be cancelled first.');
+  if(links.some(l=>pendingLinkStatuses.has(l.status))) throw fail('CHECKOUT_IN_PROGRESS','An existing checkout must finish or be cancelled first.');
+  const otherEnvironment = Object.values(all).find(l=>l.requestId===requestId && !isCurrentMode(l) && isPendingCheckout(l));
+  if(otherEnvironment) otherEnvironment.status='EXPIRED';
   const createdAt=new Date().toISOString();const next:PaymentLink={id:candidateId,tenantId:tenant,plan,amount:PLAN_LIMITS[plan].price,requestId,createdAt,expiresAt:new Date(Date.now()+3600000).toISOString(),status:'CREATING',mode};
   all[next.id]=next;await db().saveObject(tenant,'cashfree_links',all);return next;
  });
  if(link.status!=='CREATING') return link;
- if(Date.parse(link.expiresAt)<=Date.now()) throw fail('LINK_EXPIRED','This checkout intent expired. Check its status before starting another.');
+ if(!hasRecentCreateAttempt(link,Date.now())) return checkPaymentStatus(tenant,link.id,gateway);
  await indexLink(link);
  const appUrl=process.env.APP_URL;
  if(appUrl && !/^https:\/\//.test(appUrl)) throw fail('APP_URL_INVALID','A secure app URL is required for payment return links.',503);
+ const attempt = await db().runTransaction(tenant,async()=>{
+  const all = await load(tenant), current = all[link.id];
+  if (current.status === 'CREATING') {
+   current.createAttemptAt = Date.now();
+   await db().saveObject(tenant,'cashfree_links',all);
+  }
+  return current;
+ });
+ if(attempt.status!=='CREATING') return attempt;
  let response:any;
  try {
   response=await gateway.create({link_id:link.id,link_amount:link.amount,link_currency:'INR',link_partial_payments:false,link_expiry_time:link.expiresAt,
@@ -90,12 +128,28 @@ export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',re
  return (await load(tenant))[link.id];
 }
 export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeGateway=new CashfreeClient()):Promise<PaymentLink> {
+ return reconcileCheckout(tenant,id,gateway,false);
+}
+export async function checkPaymentStatus(tenant:string,id:string,gateway:CashfreeGateway=new CashfreeClient()):Promise<PaymentLink> {
+ return reconcileCheckout(tenant,id,gateway,true);
+}
+async function reconcileCheckout(tenant:string,id:string,gateway:CashfreeGateway,recoverMissing:boolean):Promise<PaymentLink> {
  const stored=(await load(tenant))[id];if(!stored) throw fail('NOT_FOUND','Payment link not found.',404);
- if(!isCurrentMode(stored)) throw fail('PAYMENT_ENVIRONMENT_MISMATCH','Payment link not found.',404);
+ if(!isCurrentMode(stored)) {
+  if(recoverMissing && cashfreeMode() && (isPendingCheckout(stored) || stored.status==='EXPIRED')) {
+   return expirePendingCheckout(tenant,id,link=>!isCurrentMode(link));
+  }
+  throw fail('PAYMENT_ENVIRONMENT_MISMATCH','Payment link not found.',404);
+ }
+ const checkedAt = Date.now();
  let provider:any;
  try{provider=await gateway.get(id);}catch(error){
-  if((error as any).code==='CASHFREE_NOT_FOUND' && stored.status==='CREATING' && Date.now()>=Date.parse(stored.expiresAt)) {
-   return db().runTransaction(tenant,async()=>{const all=await load(tenant);if(all[id].status==='CREATING')all[id].status='EXPIRED';await db().saveObject(tenant,'cashfree_links',all);return all[id];});
+  if((error as any).code==='CASHFREE_NOT_FOUND' && isPendingCheckout(stored)) {
+   const expiredIntent = stored.status==='CREATING' && checkedAt>=Date.parse(stored.expiresAt);
+   if(recoverMissing || expiredIntent) {
+    return expirePendingCheckout(tenant,id,current=>current.status===stored.status
+     && current.createAttemptAt===stored.createAttemptAt && !hasRecentCreateAttempt(current,checkedAt));
+   }
   }
   throw error;
  }
@@ -127,6 +181,10 @@ export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeG
    current.activated=true;current.orderIds=[paidOrder.order_id];current.status='PAID';
   } else if(current.status!=='PAID') {
    if(!nonPaidLinkStatuses.has(provider.link_status)) throw fail('RECONCILIATION_FAILED','Unknown Cashfree link status.');
+   if(provider.link_status==='ACTIVE' && !current.url) {
+    if(checkoutUrlMode(provider.link_url)!==cashfreeMode()) throw fail('INVALID_CHECKOUT_URL','Cashfree returned an unrecognized checkout URL.');
+    current.url=provider.link_url;
+   }
    current.status=provider.link_status;
   }
   await db().saveObject(tenant,'cashfree_links',all);return current;

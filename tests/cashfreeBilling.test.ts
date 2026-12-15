@@ -79,6 +79,110 @@ it('releases an expired intent that Cashfree confirms was never created',async()
  gateway.get.mockRejectedValueOnce(Object.assign(new Error('not found'),{code:'CASHFREE_NOT_FOUND'}));
  expect((await billing.reconcilePayment(tenant,link.id,gateway)).status).toBe('EXPIRED');
 });
+
+describe('owner recovery for missing Cashfree links', () => {
+ const missingLink = () => Object.assign(new Error('Cashfree payment link was not found.'), {code:'CASHFREE_NOT_FOUND',status:404});
+ async function seedCheckout(overrides: Partial<billing.PaymentLink> = {}) {
+  vi.stubEnv('CASHFREE_ENV','production');
+  const link: billing.PaymentLink = {
+   id:'aat_old_checkout',tenantId:tenant,plan:'pro',amount:999,requestId:'old-checkout',
+   createdAt:new Date(Date.now()-120000).toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString(),
+   status:'CREATING',mode:'production',...overrides,
+  };
+  await db.saveObject(tenant,'cashfree_links',{[link.id]:link});
+  gateway.create.mockImplementation(async input=>({...input,link_status:'ACTIVE',link_url:'https://payments.cashfree.com/links/live'}));
+  return link;
+ }
+
+ it.each(['CREATING','ACTIVE','CANCEL_PENDING'])('expires a stale %s checkout on a confirmed link 404 and permits a new checkout',async status=>{
+  const old = await seedCheckout({status});
+  gateway.get.mockRejectedValueOnce(missingLink());
+  await expect(billing.checkPaymentStatus(tenant,old.id,gateway)).resolves.toMatchObject({id:old.id,status:'EXPIRED'});
+  expect(await billing.listPaymentLinks(tenant)).toContainEqual({...old,status:'EXPIRED'});
+  const replacement = await create('new-checkout');
+  expect(replacement).toMatchObject({mode:'production',status:'ACTIVE'});
+  expect(replacement.id).not.toBe(old.id);
+  expect((await getSubscription(tenant)).plan).toBe('free');
+ });
+
+ it('retires an old missing intent through Recover checkout and keeps a replay on the retired intent',async()=>{
+  const old = await seedCheckout();
+  gateway.get.mockRejectedValueOnce(missingLink());
+  const emptyContact = {name:'',email:'',phone:''};
+  await expect(billing.createPaymentLink(tenant,'pro',old.requestId,emptyContact,gateway)).resolves.toMatchObject({id:old.id,status:'EXPIRED'});
+  await expect(create(old.requestId)).resolves.toMatchObject({id:old.id,status:'EXPIRED'});
+  expect(gateway.create).not.toHaveBeenCalled();
+  expect((await create('new-checkout')).id).not.toBe(old.id);
+ });
+
+ it('recovers the checkout URL when Cashfree already created the pending link',async()=>{
+  const old = await seedCheckout();
+  const url = 'https://payments.cashfree.com/links/recovered';
+  gateway.get.mockResolvedValueOnce({link_id:old.id,link_status:'ACTIVE',link_currency:'INR',link_amount:999,link_url:url});
+  await expect(create(old.requestId)).resolves.toMatchObject({id:old.id,status:'ACTIVE',url});
+  expect(gateway.create).not.toHaveBeenCalled();
+ });
+
+ it('releases a stale in-progress intent before creating a checkout with a new request key',async()=>{
+  const old = await seedCheckout();
+  gateway.get.mockRejectedValueOnce(missingLink());
+  const replacement = await create('new-checkout');
+  expect(replacement.id).not.toBe(old.id);
+  expect(await billing.listPaymentLinks(tenant)).toContainEqual({...old,status:'EXPIRED'});
+ });
+
+ it('retires a sandbox link from a cached status action without a production Cashfree lookup',async()=>{
+  const old = await seedCheckout({status:'ACTIVE',mode:undefined,url:'https://payments-test.cashfree.com/links/old'});
+  await expect(billing.checkPaymentStatus(tenant,old.id,gateway)).resolves.toMatchObject({id:old.id,status:'EXPIRED'});
+  expect(await db.getObject(tenant,'cashfree_links')).toMatchObject({[old.id]:{status:'EXPIRED'}});
+  expect(gateway.get).not.toHaveBeenCalled();
+ });
+
+ it('retires the sandbox attempt before creating a production link through cached Recover checkout',async()=>{
+  const old = await seedCheckout({mode:'sandbox'});
+  const replacement = await create(old.requestId);
+  expect(replacement).toMatchObject({mode:'production',status:'ACTIVE'});
+  expect(replacement.id).not.toBe(old.id);
+  expect(await db.getObject(tenant,'cashfree_links')).toMatchObject({[old.id]:{status:'EXPIRED',mode:'sandbox'}});
+  expect(gateway.get).not.toHaveBeenCalled();
+ });
+
+ it('keeps a checkout pending if a create attempt starts during the missing-link lookup',async()=>{
+  const old = await seedCheckout();
+  gateway.get.mockImplementationOnce(async()=>{
+   await db.saveObject(tenant,'cashfree_links',{[old.id]:{...old,createAttemptAt:Date.now()}});
+   throw missingLink();
+  });
+  await expect(billing.checkPaymentStatus(tenant,old.id,gateway)).resolves.toMatchObject({id:old.id,status:'CREATING'});
+  expect(await db.getObject(tenant,'cashfree_links')).toMatchObject({[old.id]:{status:'CREATING'}});
+ });
+
+ it('keeps a recent creation attempt recoverable when the provider has no link yet',async()=>{
+  const old = await seedCheckout({createAttemptAt:Date.now()});
+  gateway.get.mockRejectedValueOnce(missingLink());
+  await expect(billing.checkPaymentStatus(tenant,old.id,gateway)).resolves.toEqual(old);
+  await expect(create(old.requestId)).resolves.toMatchObject({id:old.id,status:'ACTIVE'});
+  expect(gateway.create).toHaveBeenCalledTimes(1);
+ });
+
+ it.each(['PAID','PARTIALLY_PAID'])('retains a %s link when the provider reports it missing',async status=>{
+  const old = await seedCheckout({status});
+  gateway.get.mockRejectedValueOnce(missingLink());
+  await expect(billing.checkPaymentStatus(tenant,old.id,gateway)).rejects.toMatchObject({code:'CASHFREE_NOT_FOUND'});
+  expect(await billing.listPaymentLinks(tenant)).toEqual([old]);
+ });
+
+ it('retains a pending link on a provider outage or a missing order resource',async()=>{
+  const old = await seedCheckout({status:'ACTIVE'});
+  gateway.get.mockRejectedValueOnce(Object.assign(new Error('unavailable'),{code:'CASHFREE_UNAVAILABLE',status:503}));
+  await expect(billing.checkPaymentStatus(tenant,old.id,gateway)).rejects.toMatchObject({code:'CASHFREE_UNAVAILABLE'});
+  paid(old);
+  gateway.orders.mockRejectedValueOnce(missingLink());
+  await expect(billing.checkPaymentStatus(tenant,old.id,gateway)).rejects.toMatchObject({code:'CASHFREE_NOT_FOUND'});
+  expect(await billing.listPaymentLinks(tenant)).toEqual([old]);
+ });
+});
+
 it('reconciles a missed refund webhook from authoritative refund status',async()=>{
  const link=await create();paid(link);await billing.reconcilePayment(tenant,link.id,gateway);
  gateway.refunds.mockResolvedValue([{refund_status:'SUCCESS',refund_amount:999}]);await billing.reconcilePayment(tenant,link.id,gateway);
