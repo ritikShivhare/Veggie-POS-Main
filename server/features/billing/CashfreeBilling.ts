@@ -4,13 +4,31 @@ import {PLAN_LIMITS} from '../../../shared/planCatalog';
 import {CashfreeClient,type CashfreeGateway} from './CashfreeClient';
 import {activatePaidPlan,flagFinancialReview,getSubscription,entitlementError} from './SubscriptionLifecycle';
 const db=()=>Database.getInstance();
+const paymentLinkIdPrefix = 'aat_';
+type CashfreeMode = 'sandbox' | 'production';
 export interface PaymentLink {
  id:string;tenantId:string;plan:'pro'|'enterprise';amount:number;requestId:string;createdAt:string;expiresAt:string;
- status:string;url?:string;activated?:boolean;orderIds?:string[];reversed?:boolean;
+ status:string;mode?:CashfreeMode;url?:string;activated?:boolean;orderIds?:string[];reversed?:boolean;
 }
 const fail=(code:string,message:string,status=409)=>Object.assign(new Error(message),{code,status});
 const load=async(tenant:string)=>(await db().getObject<Record<string,PaymentLink>>(tenant,'cashfree_links')) || {};
-export async function listPaymentLinks(tenant:string){return Object.values(await load(tenant)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));}
+function cashfreeMode(): CashfreeMode | undefined {
+ const mode = process.env.CASHFREE_ENV;
+ return mode === 'sandbox' || mode === 'production' ? mode : undefined;
+}
+function checkoutUrlMode(url: unknown): CashfreeMode | undefined {
+ if (typeof url !== 'string') return undefined;
+ if (/^https:\/\/payments\.cashfree\.com\//.test(url)) return 'production';
+ if (/^https:\/\/(payments-test|sandbox)\.cashfree\.com\//.test(url)) return 'sandbox';
+}
+function isCurrentMode(link: PaymentLink): boolean {
+ const mode = cashfreeMode();
+ // Untagged records with no recognizable URL use the deployment's legacy classification.
+ const linkMode = link.mode ?? checkoutUrlMode(link.url) ?? process.env.CASHFREE_LEGACY_ENV ?? mode;
+ return mode !== undefined && linkMode === mode;
+}
+const currentLinks = (links: Record<string, PaymentLink>) => Object.values(links).filter(isCurrentMode);
+export async function listPaymentLinks(tenant:string){return currentLinks(await load(tenant)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));}
 async function indexLink(link:PaymentLink) {
  await db().runTransaction('saas-admin',async()=>{
   await db().saveObject('saas-admin',`cashfree_link:${link.id}`,{restaurantId:link.tenantId});
@@ -21,10 +39,12 @@ async function indexLink(link:PaymentLink) {
 export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',requestId:string,customer:{name:string;email:string;phone:string},gateway:CashfreeGateway=new CashfreeClient()):Promise<PaymentLink> {
  if(!['pro','enterprise'].includes(plan) || !/^[\w-]{8,100}$/.test(requestId)) throw fail('INVALID_CHECKOUT','Invalid plan or request identifier.',400);
  if(!customer || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email) || !/^[6-9]\d{9}$/.test(customer.phone) || typeof customer.name!=='string' || !customer.name.trim() || customer.name.length>100) throw fail('INVALID_CUSTOMER','Enter a valid name, email and Indian mobile number.',400);
+ const mode = cashfreeMode();
+ if (!mode) throw fail('PAYMENT_GATEWAY_UNAVAILABLE','Cashfree is not configured. Contact the service owner.',503);
  const sub=await getSubscription(tenant);if(sub.financialReview) throw entitlementError('FINANCIAL_REVIEW','Contact support to resolve Financial Review before paying again.');
  // First reconcile/cancel all prior pending links outside CAS retries. A stale concurrent
  // creator is fenced below by the active intent pointer and cannot create a second link.
- const prior=Object.values(await load(tenant)).find(l=>['ACTIVE','CREATING','CANCEL_PENDING'].includes(l.status) && l.requestId!==requestId);
+ const prior=currentLinks(await load(tenant)).find(l=>['ACTIVE','CREATING','CANCEL_PENDING'].includes(l.status) && l.requestId!==requestId);
  if(prior){
   if(prior.status==='CREATING') throw fail('CHECKOUT_IN_PROGRESS','A checkout is being recovered. Check its payment status before creating another link.');
   const current=await reconcilePayment(tenant,prior.id,gateway);
@@ -36,13 +56,13 @@ export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',re
    await db().runTransaction(tenant,async()=>{const all=await load(tenant);if(all[prior.id].status!=='PAID') all[prior.id].status=cancelled.link_status;await db().saveObject(tenant,'cashfree_links',all);});
   }
  }
- const candidateId=`aat_${crypto.randomBytes(16).toString('hex')}`;
+ const candidateId=`${paymentLinkIdPrefix}${crypto.randomBytes(16).toString('hex')}`;
  const link=await db().runTransaction(tenant,async()=>{
   if((await getSubscription(tenant)).financialReview) throw entitlementError('FINANCIAL_REVIEW','Resolve Financial Review before paying again.');
-  const all=await load(tenant),same=Object.values(all).find(l=>l.requestId===requestId);
+  const all=await load(tenant),links=currentLinks(all),same=links.find(l=>l.requestId===requestId);
   if(same){if(same.plan!==plan) throw fail('IDEMPOTENCY_CONFLICT','This request identifier was used for another plan.');return same;}
-  if(Object.values(all).some(l=>['CREATING','ACTIVE','CANCEL_PENDING'].includes(l.status))) throw fail('CHECKOUT_IN_PROGRESS','An existing checkout must finish or be cancelled first.');
-  const createdAt=new Date().toISOString();const next:PaymentLink={id:candidateId,tenantId:tenant,plan,amount:PLAN_LIMITS[plan].price,requestId,createdAt,expiresAt:new Date(Date.now()+3600000).toISOString(),status:'CREATING'};
+  if(links.some(l=>['CREATING','ACTIVE','CANCEL_PENDING'].includes(l.status))) throw fail('CHECKOUT_IN_PROGRESS','An existing checkout must finish or be cancelled first.');
+  const createdAt=new Date().toISOString();const next:PaymentLink={id:candidateId,tenantId:tenant,plan,amount:PLAN_LIMITS[plan].price,requestId,createdAt,expiresAt:new Date(Date.now()+3600000).toISOString(),status:'CREATING',mode};
   all[next.id]=next;await db().saveObject(tenant,'cashfree_links',all);return next;
  });
  if(link.status!=='CREATING') return link;
@@ -63,13 +83,14 @@ export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',re
   if(!response || response.link_id!==link.id) throw error;
  }
  if(response.link_id!==link.id || Number(response.link_amount)!==link.amount || response.link_currency!=='INR' || !['ACTIVE','PAID'].includes(response.link_status)) throw fail('PAYMENT_MISMATCH','Cashfree returned a mismatched link. Check payment status.');
- if(typeof response.link_url!=='string' || !/^https:\/\/(payments(?:-test)?\.cashfree\.com|sandbox\.cashfree\.com)\//.test(response.link_url)) throw fail('INVALID_CHECKOUT_URL','Cashfree returned an unrecognized checkout URL.');
+ if(checkoutUrlMode(response.link_url)!==mode) throw fail('INVALID_CHECKOUT_URL','Cashfree returned an unrecognized checkout URL.');
  await db().runTransaction(tenant,async()=>{const all=await load(tenant);const current=all[link.id];if(current.status==='CREATING'){current.status=response.link_status;current.url=response.link_url;}await db().saveObject(tenant,'cashfree_links',all);});
  if(response.link_status==='PAID') return reconcilePayment(tenant,link.id,gateway);
  return (await load(tenant))[link.id];
 }
 export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeGateway=new CashfreeClient()):Promise<PaymentLink> {
  const stored=(await load(tenant))[id];if(!stored) throw fail('NOT_FOUND','Payment link not found.',404);
+ if(!isCurrentMode(stored)) throw fail('PAYMENT_ENVIRONMENT_MISMATCH','Payment link not found.',404);
  let provider:any;
  try{provider=await gateway.get(id);}catch(error){
   if((error as any).code==='CASHFREE_NOT_FOUND' && stored.status==='CREATING' && Date.now()>=Date.parse(stored.expiresAt)) {
@@ -111,14 +132,24 @@ export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeG
  });
 }
 async function reversePayment(tenant:string,id:string,reason:string) {
- await db().runTransaction(tenant,async()=>{const all=await load(tenant);if(!all[id]) throw fail('NOT_FOUND','Unknown payment.',404);
-  if(!all[id].reversed){await flagFinancialReview(tenant,id,reason);all[id].reversed=true;all[id].status='FINANCIAL_REVIEW';await db().saveObject(tenant,'cashfree_links',all);}
+ await db().runTransaction(tenant,async()=>{const all=await load(tenant),link=all[id];if(!link) throw fail('NOT_FOUND','Unknown payment.',404);
+  if(!isCurrentMode(link)) throw fail('PAYMENT_ENVIRONMENT_MISMATCH','Unknown payment.',404);
+  if(!link.reversed){await flagFinancialReview(tenant,id,reason);link.reversed=true;link.status='FINANCIAL_REVIEW';await db().saveObject(tenant,'cashfree_links',all);}
  });
 }
 export async function processCashfreeEvent(event:any,eventHash:string,gateway:CashfreeGateway=new CashfreeClient()) {
  if(event?.type==='PAYMENT_LINK_EVENT') {
-  const id=event.data?.link_id;const mapping=id?await db().getObject<any>('saas-admin',`cashfree_link:${id}`):null;
-  if(!mapping) throw fail('UNKNOWN_PAYMENT','Payment link mapping is not ready; retry required.',503);
+  const data = event.data;
+  const id = data?.link_id;
+  const mapping = typeof id === 'string' && id ? await db().getObject<{restaurantId:string}>('saas-admin',`cashfree_link:${id}`) : null;
+  if (!mapping) {
+   // The signed Payment Link example uses a sandbox checkout and a link ID outside our namespace.
+   // https://www.cashfree.com/docs/api-reference/payments/latest/payment-links/webhooks
+   if (cashfreeMode() === 'production' && typeof id === 'string' && id && !id.startsWith(paymentLinkIdPrefix)
+     && data.link_status === 'PARTIALLY_PAID' && data.link_partial_payments === true && checkoutUrlMode(data.link_url) === 'sandbox') return;
+   throw fail('UNKNOWN_PAYMENT','Payment link mapping is not ready; retry required.',503);
+  }
+  // A mapped partial notification still reconciles the latest provider state.
   await reconcilePayment(mapping.restaurantId,id,gateway);return;
  }
  const refund=event?.type==='REFUND_STATUS_WEBHOOK' && event.data?.refund?.refund_status==='SUCCESS';
@@ -136,7 +167,7 @@ export async function processCashfreeEvent(event:any,eventHash:string,gateway:Ca
 export async function reconcileAllPayments() {
  const index=await db().getObject<{tenantId:string;id:string}[]>('saas-admin','cashfree_link_index') || [];
  let failures=0;
- for(const link of index) {try{const record=(await load(link.tenantId))[link.id];if(record && !record.reversed && !['CANCELLED','EXPIRED'].includes(record.status)) await reconcilePayment(link.tenantId,link.id);}catch{failures++;}}
+ for(const link of index) {try{const record=(await load(link.tenantId))[link.id];if(record && isCurrentMode(record) && !record.reversed && !['CANCELLED','EXPIRED'].includes(record.status)) await reconcilePayment(link.tenantId,link.id);}catch{failures++;}}
  if(failures) throw new Error(`${failures} Cashfree invoices need reconciliation retry.`);
  return index.length;
 }

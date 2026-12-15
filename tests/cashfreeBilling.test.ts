@@ -7,7 +7,8 @@ import {CashfreeClient,verifyCashfreeSignature} from '../server/features/billing
 const tenant='test-cashfree',db=Database.getInstance();
 let gateway: any;
 const customer={name:'Test owner',email:'owner@example.com',phone:'9876543210'};
-beforeEach(()=>{(db as any).tablesByTenant[tenant]={};(db as any).objectsByTenant[tenant]={};(db as any).objectsByTenant['saas-admin']={};
+beforeEach(()=>{vi.stubEnv('CASHFREE_ENV','sandbox');vi.stubEnv('CASHFREE_LEGACY_ENV',undefined);
+ (db as any).tablesByTenant[tenant]={};(db as any).objectsByTenant[tenant]={};(db as any).objectsByTenant['saas-admin']={};
  gateway={payments:vi.fn(async()=>[{payment_status:'SUCCESS',payment_amount:999,payment_currency:'INR',payment_time:new Date().toISOString()}]),refunds:vi.fn(async()=>[]),create:vi.fn(async (p:any)=>({...p,link_status:'ACTIVE',link_url:'https://payments-test.cashfree.com/links/test',link_amount_paid:0})),get:vi.fn(),cancel:vi.fn(async(id:string)=>({link_id:id,link_status:'CANCELLED'})),orders:vi.fn(async()=>({orders:[{order_id:'cashfree-order',order_status:'PAID',order_amount:999,order_currency:'INR'}]}))};});
 afterEach(()=>vi.unstubAllEnvs());
 const create=(key='request-1',plan:'pro'|'enterprise'='pro')=>billing.createPaymentLink(tenant,plan,key,customer,gateway);
@@ -49,6 +50,29 @@ describe('Cashfree billing boundary',()=>{
  it('will not generate more payable links while financial review is unresolved',async()=>{
   await db.saveObject(tenant,'subscription_v1',{plan:'free',status:'active',isReadOnly:false,financialReview:true});await expect(create()).rejects.toMatchObject({code:'FINANCIAL_REVIEW'});expect(gateway.create).not.toHaveBeenCalled();
  });
+});
+
+it('keeps legacy sandbox invoices out of production browsing, checkout reuse, and scheduled reconciliation',async()=>{
+ const old = await create();
+ const links = (await db.getObject<Record<string,billing.PaymentLink>>(tenant,'cashfree_links'))!;
+ delete links[old.id].mode;
+ await db.saveObject(tenant,'cashfree_links',links);
+
+ vi.stubEnv('CASHFREE_ENV','production');
+ const providerGet = vi.spyOn(CashfreeClient.prototype,'get').mockRejectedValue(new Error('Unexpected provider lookup'));
+ try {
+  await expect(billing.reconcileAllPayments()).resolves.toBe(1);
+  expect(providerGet).not.toHaveBeenCalled();
+ } finally {
+  providerGet.mockRestore();
+ }
+ gateway.create.mockImplementationOnce(async input=>({...input,link_status:'ACTIVE',link_url:'https://payments.cashfree.com/links/live'}));
+ const live = await create();
+ expect(live).toMatchObject({mode:'production',requestId:old.requestId});
+ expect(live.id).not.toBe(old.id);
+ expect(await billing.listPaymentLinks(tenant)).toEqual([live]);
+ expect(gateway.get).not.toHaveBeenCalled();
+ expect(gateway.cancel).not.toHaveBeenCalled();
 });
 it('releases an expired intent that Cashfree confirms was never created',async()=>{
  const link=await create();const all=await db.getObject<any>(tenant,'cashfree_links');all[link.id].status='CREATING';all[link.id].expiresAt=new Date(Date.now()-1000).toISOString();await db.saveObject(tenant,'cashfree_links',all);
