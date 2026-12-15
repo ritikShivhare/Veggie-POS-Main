@@ -2,6 +2,17 @@ import React,{useEffect,useState} from 'react';
 import {ApiClient} from '../services/api';
 import {PLAN_LIMITS} from '../../../../shared/planCatalog';
 interface BillingSettingsProps {tenantId:string}
+const checkoutStatusMessages = new Map([
+ ['CREATING','Cashfree has no payment link for this checkout yet. Select Recover checkout to retry.'],
+ ['ACTIVE','The payment link is ready and awaiting payment.'],
+ ['PAID','Payment confirmed. Your subscription details have been refreshed.'],
+ ['PARTIALLY_PAID','Cashfree reports a partial payment. The plan requires full payment to activate.'],
+ ['CANCEL_PENDING','Cashfree is still confirming cancellation. Check the payment status again shortly.'],
+ ['CANCELLED','This checkout was cancelled. Select a plan to create a new payment link.'],
+ ['EXPIRED','This checkout has expired. Select a plan to create a new payment link.'],
+ ['FINANCIAL_REVIEW','This payment is under Financial Review. Contact support.'],
+]);
+
 export function BillingSettings({tenantId}:BillingSettingsProps){
  const [data,setData]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[notice,setNotice]=useState('');
  const [reasons,setReasons]=useState<Record<string,string>>({});
@@ -9,19 +20,24 @@ export function BillingSettings({tenantId}:BillingSettingsProps){
  const headers=()=>({'Content-Type':'application/json','x-session-id':ApiClient.getSessionId() || ''});
  async function api(path:string,body?:any,key?:string){
   const response=await fetch('/api/billing/'+path+(body===undefined?'?tenantId='+encodeURIComponent(tenantId):''),{method:body===undefined?'GET':'POST',credentials:'include',headers:{...headers(),...(key?{'Idempotency-Key':key}:{})},body:body===undefined?undefined:JSON.stringify(body)});
-  const json=await response.json();if(!response.ok || !json.success) throw new Error(json.message || json.error || 'Request failed. Please retry.');return json;
+  const json=await response.json();
+  if(!response.ok || !json.success){
+   const message = json.message || json.error || 'Request failed. Please retry.';
+   const providerStatus = Number.isInteger(json.providerStatus) ? ` (Cashfree HTTP ${json.providerStatus})` : '';
+   throw new Error(json.reference ? `${message} Reference ${json.reference}${providerStatus}.` : message);
+  }
+  return json;
  }
  async function refresh(){try{const json=await api('subscription');setData(json);setSelected((json.staffOptions || []).filter((s:any)=>s.status==null || String(s.status).toLowerCase()==='active').map((s:any)=>s.id));}catch(e:any){setError(e.message);}}
  useEffect(()=>{setData(null);setError('');setNotice('');void refresh();},[tenantId]);
  async function action(name:string,work:()=>Promise<void>){setBusy(name);setError('');setNotice('');try{await work();await refresh();}catch(e:any){setError(e.message);await refresh();}finally{setBusy('');}}
  const sub=data?.subscription,usage=data?.usage,limits=data?.limits;
  const pending=data?.links?.find((l:any)=>['ACTIVE','CREATING','CANCEL_PENDING'].includes(l.status));
- const expiredCheckoutMessage = 'This checkout has expired. Select a plan to create a new payment link.';
  const startCheckout=(plan:string)=>action(plan,async()=>{
   const key=pending?.status==='CREATING'?pending.requestId:ApiClient.generateIdempotencyKey('cashfree');
   const result=await api('create-checkout-session',{plan,customer},key);
-  if(result.link?.status==='EXPIRED') setNotice(expiredCheckoutMessage);
-  else if(result.url) window.location.assign(result.url);
+  if(result.link?.status==='ACTIVE' && result.url) window.location.assign(result.url);
+  else setNotice(checkoutStatusMessages.get(result.link?.status) ?? 'Checkout status updated.');
  });
  return <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 space-y-5 text-sm text-slate-700">
   <h2 className="text-base font-bold text-slate-800 border-b border-slate-100 pb-3">Subscription & Billing</h2>
@@ -72,8 +88,8 @@ export function BillingSettings({tenantId}:BillingSettingsProps){
      {!sub.financialReview && pending.url && pending.status==='ACTIVE' && Date.parse(pending.expiresAt)>Date.now() && <a href={pending.url} target="_blank" rel="noreferrer" className="text-blue-700 underline">Continue payment</a>}
      <button disabled={!!busy} className="text-blue-700 underline disabled:opacity-50" onClick={()=>action('check',async()=>{
       const result=await api('check-payment-status',{linkId:pending.id});
-      if(result.link?.status==='EXPIRED') setNotice(expiredCheckoutMessage);
-     })}>Check Payment Status</button>
+      setNotice(checkoutStatusMessages.get(result.link?.status) ?? 'Payment status checked.');
+     })}>{busy==='check'?'Checking…':'Check Payment Status'}</button>
     </div>
    </div>}
   </>}

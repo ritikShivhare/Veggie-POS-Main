@@ -4,8 +4,14 @@ import {authMiddleware,requireRole,staffRepo,orderRepo,idempotencyMiddleware,fin
 import {handleApiError} from '../server/features/shared/database';
 import {getSubscription,getPlanLimits,subscriptionUsage,startTrial,selectFreeStaff} from '../server/features/billing/SubscriptionLifecycle';
 import {checkPaymentStatus,createPaymentLink,listPaymentLinks,processCashfreeEvent} from '../server/features/billing/CashfreeBilling';
-import {verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
+import {CashfreeRequestError,verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
 const router=express.Router();
+function handleCheckoutError(res: express.Response, error: unknown) {
+ if (!(error instanceof CashfreeRequestError)) return handleApiError(res,error);
+ return res.status(error.status).json({
+  success:false,error:error.code,message:error.message,reference:error.reference,providerStatus:error.providerStatus,
+ });
+}
 router.get('/billing/subscription',authMiddleware,requireRole('Owner','Manager'),async(req,res)=>{
  try{const tenant=(req as any).tenantId,sub=await getSubscription(tenant);
   const owner=(req as any).session.role==='Owner';
@@ -26,11 +32,11 @@ router.post('/billing/frozen-kots/:id/recover',authMiddleware,requireRole('Owner
 // Keep the established URL for existing clients; checkout now always uses Cashfree.
 router.post('/billing/create-checkout-session',authMiddleware,requireRole('Owner'),async(req,res)=>{
  try{const key=req.headers['idempotency-key'];if(typeof key!=='string') return res.status(400).json({success:false,error:'IDEMPOTENCY_KEY_REQUIRED'});
-  const link=await createPaymentLink((req as any).tenantId,req.body.plan,key,req.body.customer);res.json({success:true,url:link.url,link});}catch(error){handleApiError(res,error);}
+  const link=await createPaymentLink((req as any).tenantId,req.body.plan,key,req.body.customer);res.json({success:true,url:link.url,link});}catch(error){handleCheckoutError(res,error);}
 });
 router.post('/billing/check-payment-status',authMiddleware,requireRole('Owner'),async(req,res)=>{
  try{if(typeof req.body.linkId!=='string') return res.status(400).json({success:false,error:'LINK_ID_REQUIRED'});
-  const tenant=(req as any).tenantId;res.json({success:true,link:await checkPaymentStatus(tenant,req.body.linkId),subscription:await getSubscription(tenant)});}catch(error){handleApiError(res,error);}
+  const tenant=(req as any).tenantId;res.json({success:true,link:await checkPaymentStatus(tenant,req.body.linkId),subscription:await getSubscription(tenant)});}catch(error){handleCheckoutError(res,error);}
 });
 router.post('/billing/create-portal-session',authMiddleware,requireRole('Owner'),(_req,res)=>res.status(410).json({success:false,error:'STRIPE_RETIRED',message:'Use Check Payment Status or select a Cashfree plan.'}));
 function cashfreeFailureCategory(error: unknown) {
@@ -43,8 +49,13 @@ function cashfreeFailureCategory(error: unknown) {
   case 'PAYMENT_ENVIRONMENT_MISMATCH':
    return code;
   case 'PAYMENT_GATEWAY_UNAVAILABLE':
-  case 'CASHFREE_UNAVAILABLE':
+  case 'CASHFREE_ACCESS_DENIED':
+  case 'CASHFREE_REQUEST_REJECTED':
    return 'PAYMENT_GATEWAY_UNAVAILABLE';
+  case 'CASHFREE_UNAVAILABLE':
+   return error instanceof CashfreeRequestError && (error.providerStatus ?? 0) < 400
+    ? 'PROCESSING_ERROR'
+    : 'PAYMENT_GATEWAY_UNAVAILABLE';
   case 'CASHFREE_NOT_FOUND':
   case 'PAYMENT_MISMATCH':
   case 'RECONCILIATION_FAILED':

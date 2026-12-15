@@ -234,7 +234,10 @@ describe('Cashfree production webhook', () => {
     const response = await send({...linkEvent(), sensitive: 'private-customer-data'});
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({success: false, error: 'PROCESSING_ERROR'});
-    expect(diagnostic.mock.calls).toEqual([['[CASHFREE_WEBHOOK_REJECTED]', 'PROCESSING_ERROR']]);
+    expect(diagnostic.mock.calls).toEqual([
+      ['[CASHFREE_REQUEST_FAILED]', {mode:'production',operation:'get-link',providerStatus:undefined,reference:expect.any(String)}],
+      ['[CASHFREE_WEBHOOK_REJECTED]', 'PROCESSING_ERROR'],
+    ]);
   });
 
   it.each([refund, dispute])('processes and deduplicates $type for a verified production order', async event => {

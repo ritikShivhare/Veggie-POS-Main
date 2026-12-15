@@ -53,6 +53,47 @@ describe('lifecycle command boundaries',()=>{
   vi.stubEnv('CASHFREE_SECRET_KEY','test-key');try{expect((await request('/webhooks/cashfree',{type:'PAYMENT_LINK_EVENT'})).status).toBe(400);}finally{vi.unstubAllEnvs();}
   expect((await request('/billing/mock-payment-success',{plan:'enterprise'})).status).toBe(404);
  });
+ it.each([
+  [401,'CASHFREE_ACCESS_DENIED'],
+  [403,'CASHFREE_ACCESS_DENIED'],
+  [400,'CASHFREE_REQUEST_REJECTED'],
+  [422,'CASHFREE_REQUEST_REJECTED'],
+  [404,'CASHFREE_UNAVAILABLE'],
+  [502,'CASHFREE_UNAVAILABLE'],
+ ])('reports a safe checkout diagnostic for Cashfree HTTP %s',async(providerStatus,code)=>{
+  vi.stubEnv('CASHFREE_ENV','production');
+  vi.stubEnv('CASHFREE_APP_ID','fixture-app');
+  vi.stubEnv('CASHFREE_SECRET_KEY','fixture-key');
+  const localFetch=globalThis.fetch;
+  let createReference:string|null=null;
+  const logs=vi.spyOn(console,'warn').mockImplementation(()=>{});
+  const fetchSpy=vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
+   if(!String(input).startsWith('https://api.cashfree.com/pg/links')) return localFetch(input,init);
+   if(init?.method==='POST'){
+    createReference=new Headers(init.headers).get('x-request-id');
+    return Response.json({message:'private-provider-payload'}, {status:providerStatus});
+   }
+   return Response.json({message:'link not found'}, {status:404});
+  });
+  try{
+   const response=await request('/billing/create-checkout-session',{
+    plan:'pro',customer:{name:'Test Owner',email:'owner@example.com',phone:'9876543210'},
+   },'checkout-provider-error');
+   expect(response.status).toBe(503);
+   const result=await response.json();
+   expect(createReference).toMatch(/^[\da-f-]{36}$/);
+   expect(result).toMatchObject({success:false,error:code,providerStatus,reference:createReference});
+   expect(JSON.stringify(result)).not.toContain('private-provider-payload');
+   expect(logs).toHaveBeenCalledWith('[CASHFREE_REQUEST_FAILED]',{
+    mode:'production',operation:'create-link',providerStatus,reference:createReference,
+   });
+   expect(JSON.stringify(logs.mock.calls)).not.toContain('private-provider-payload');
+  }finally{
+   fetchSpy.mockRestore();
+   logs.mockRestore();
+   vi.unstubAllEnvs();
+  }
+ });
 });
 it('does not let extra Owner accounts bypass the active staff cap',async()=>{
  const response=await request('/staff',{id:'extra-owner',name:'Extra',role:'Owner',status:'active',permissions:['billing'],pin:'53186'});expect(response.status).toBe(403);

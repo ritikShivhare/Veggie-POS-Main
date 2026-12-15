@@ -17,6 +17,29 @@ it('shows matching Owner-plus-staff limits and checks payment on backend before 
  await act(async()=>check.click());
  expect(network).toHaveBeenCalledWith('/api/billing/check-payment-status',expect.objectContaining({method:'POST',credentials:'include',body:JSON.stringify({linkId:'invoice-1'})}));
  expect(host.textContent).not.toContain('Inventory is read-only');
+ expect(host.textContent).toContain('Payment confirmed.');
+});
+it.each([
+ ['CREATING','Cashfree has no payment link for this checkout yet.'],
+ ['ACTIVE','The payment link is ready and awaiting payment.'],
+ ['PARTIALLY_PAID','Cashfree reports a partial payment.'],
+])('shows the result of Check Payment Status when Cashfree returns %s',async(status,message)=>{
+ const link={...data.links[0],status};
+ network.mockResolvedValueOnce(reply(data));
+ await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
+ const check=Array.from(host.querySelectorAll('button')).find(b=>b.textContent==='Check Payment Status')!;
+ network.mockResolvedValueOnce(reply({success:true,link})).mockResolvedValue(reply({...data,links:[link]}));
+ await act(async()=>check.click());
+ expect(host.textContent).toContain(message);
+});
+it('displays the provider status and support reference when checkout fails',async()=>{
+ network.mockResolvedValueOnce(reply({...data,links:[]}));
+ await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
+ const pay=Array.from(host.querySelectorAll('button')).find(b=>b.textContent==='Pay with Cashfree')!;
+ network.mockResolvedValueOnce(reply({success:false,message:'Cashfree denied API access.',providerStatus:403,reference:'test-reference'},false))
+  .mockResolvedValue(reply({...data,links:[]}));
+ await act(async()=>pay.click());
+ expect(host.querySelector('[role="alert"]')?.textContent).toContain('Cashfree denied API access. Reference test-reference (Cashfree HTTP 403).');
 });
 it.each(['Recover checkout','Check Payment Status'])('offers a fresh payment link after %s expires the pending checkout',async action=>{
  const pending = {...data.links[0],status:'CREATING',requestId:'old-checkout'};
