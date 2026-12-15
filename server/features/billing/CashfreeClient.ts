@@ -15,6 +15,30 @@ export interface CashfreeGateway {
 
 type CashfreeOperation = 'create-link' | 'get-link' | 'cancel-link' | 'get-orders' | 'get-payments' | 'get-refunds';
 type CashfreeErrorCode = 'PAYMENT_GATEWAY_UNAVAILABLE' | 'CASHFREE_NOT_FOUND' | 'CASHFREE_ACCESS_DENIED' | 'CASHFREE_REQUEST_REJECTED' | 'CASHFREE_UNAVAILABLE';
+type CashfreeValidation = {field?: string; code?: string};
+
+const checkoutFields = [
+ 'customer_phone', 'customer_email', 'customer_name', 'customer_details', 'link_expiry_time',
+ 'link_minimum_partial_amount', 'link_partial_payments', 'link_amount', 'link_currency', 'link_purpose', 'link_id',
+ 'return_url', 'notify_url', 'link_meta', 'link_notes', 'link_notify', 'link_auto_reminders',
+];
+const checkoutFieldPattern = new RegExp(`(?:^|[^a-z0-9])(?:(?:customer_details|link_meta)[.\\[])?(${checkoutFields.join('|')})(?=$|[^a-z0-9])`, 'i');
+const safeProviderCodes = new Set([
+ 'request_failed', 'invalid_request', 'invalid_request_error', 'validation_error',
+ 'link_already_exists', 'link_id_already_exists', 'order_already_exists',
+]);
+
+function checkoutValidation(body: unknown): CashfreeValidation | undefined {
+ if (!body || typeof body !== 'object') return;
+ const {code, field, param, message} = body as Record<string, unknown>;
+ // The upstream response can repeat contact details. Keep only recognized field and code names.
+ const description = typeof message === 'string' ? message.split(/\b(?:value received|received value|provided value)\b/i, 1)[0] : undefined;
+ const matchedField = [field, param, code, description]
+  .map(value => typeof value === 'string' ? checkoutFieldPattern.exec(value)?.[1]?.toLowerCase() : undefined)
+  .find(Boolean);
+ const safeCode = typeof code === 'string' && safeProviderCodes.has(code) ? code : undefined;
+ if (matchedField || safeCode) return {field:matchedField,code:safeCode};
+}
 
 export class CashfreeRequestError extends Error {
  constructor(
@@ -23,6 +47,7 @@ export class CashfreeRequestError extends Error {
   readonly status: 404 | 503,
   readonly reference?: string,
   readonly providerStatus?: number,
+  readonly validation?: CashfreeValidation,
  ) {
   super(message);
  }
@@ -60,17 +85,29 @@ export class CashfreeClient implements CashfreeGateway {
   }
 
   const providerStatus = response?.status;
-  if (response && !response.ok) void response.body?.cancel().catch(() => {});
+  const rejected = providerStatus === 400 || providerStatus === 422;
+  let validation: CashfreeValidation | undefined;
+  if (response && !response.ok) {
+   if (operation === 'create-link' && rejected) validation = checkoutValidation(await response.json().catch(() => undefined));
+   else void response.body?.cancel().catch(() => {});
+  }
   if (operation === 'get-link' && providerStatus === 404) {
    throw new CashfreeRequestError('Cashfree payment link was not found.', 'CASHFREE_NOT_FOUND', 404);
   }
 
-  console.warn('[CASHFREE_REQUEST_FAILED]', { mode, operation, providerStatus, reference });
+  console.warn('[CASHFREE_REQUEST_FAILED]', {
+   mode, operation, providerStatus, reference,
+   ...(validation?.field ? {providerField:validation.field} : {}),
+   ...(validation?.code ? {providerCode:validation.code} : {}),
+  });
   if (providerStatus === 401 || providerStatus === 403) {
    throw new CashfreeRequestError('Cashfree denied API access. Ask the service owner to verify the Payment Gateway credentials and API permissions.', 'CASHFREE_ACCESS_DENIED', 503, reference, providerStatus);
   }
-  if (providerStatus === 400 || providerStatus === 422) {
-   throw new CashfreeRequestError('Cashfree rejected the request. Use the reference to review the failed request in Cashfree API Logs.', 'CASHFREE_REQUEST_REJECTED', 503, reference, providerStatus);
+  if (rejected) {
+   const message = validation?.field
+    ? `Cashfree rejected checkout field ${validation.field}. Use the reference to review the failed request in Cashfree API Logs.`
+    : 'Cashfree rejected the request. Use the reference to review the failed request in Cashfree API Logs.';
+   throw new CashfreeRequestError(message, 'CASHFREE_REQUEST_REJECTED', 503, reference, providerStatus, validation);
   }
   throw new CashfreeRequestError('Cashfree could not complete the request. Try again or check the payment status.', 'CASHFREE_UNAVAILABLE', 503, reference, providerStatus);
  }

@@ -94,6 +94,39 @@ describe('lifecycle command boundaries',()=>{
    vi.unstubAllEnvs();
   }
  });
+ it.each([
+  [{code:'request_failed',message:'customer_details.customer_phone is invalid. Value received: private-contact'},'customer_phone','request_failed'],
+  [{code:'private-provider-code',param:'link_meta.return_url',message:'private-merchant-value'},'return_url',undefined],
+  [{code:'request_failed',message:'Invalid request. Value received: private-name customer_email'},undefined,'request_failed'],
+ ])('keeps only safe field and code names from a Cashfree checkout validation error',async(body,providerField,providerCode)=>{
+  vi.stubEnv('CASHFREE_ENV','production');
+  vi.stubEnv('CASHFREE_APP_ID','fixture-app');
+  vi.stubEnv('CASHFREE_SECRET_KEY','fixture-key');
+  const localFetch=globalThis.fetch;
+  const logs=vi.spyOn(console,'warn').mockImplementation(()=>{});
+  const fetchSpy=vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
+   if(!String(input).startsWith('https://api.cashfree.com/pg/links')) return localFetch(input,init);
+   return init?.method==='POST' ? Response.json(body,{status:400}) : Response.json({}, {status:404});
+  });
+  try{
+   const response=await request('/billing/create-checkout-session',{
+    plan:'pro',customer:{name:'Test Owner',email:'owner@example.com',phone:'9876543210'},
+   },'checkout-invalid-field');
+   expect(response.status).toBe(503);
+   const result=await response.json();
+   expect(result.providerField).toBe(providerField);
+   expect(result.providerCode).toBe(providerCode);
+   if(providerField) expect(result.message).toContain(providerField);
+   const diagnostic=logs.mock.calls.find(([tag])=>tag==='[CASHFREE_REQUEST_FAILED]')?.[1];
+   expect(diagnostic?.providerField).toBe(providerField);
+   expect(diagnostic?.providerCode).toBe(providerCode);
+   expect(JSON.stringify({result,diagnostic})).not.toContain('private-');
+  }finally{
+   fetchSpy.mockRestore();
+   logs.mockRestore();
+   vi.unstubAllEnvs();
+  }
+ });
 });
 it('does not let extra Owner accounts bypass the active staff cap',async()=>{
  const response=await request('/staff',{id:'extra-owner',name:'Extra',role:'Owner',status:'active',permissions:['billing'],pin:'53186'});expect(response.status).toBe(403);

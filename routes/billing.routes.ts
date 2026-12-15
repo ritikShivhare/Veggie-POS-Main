@@ -10,6 +10,7 @@ function handleCheckoutError(res: express.Response, error: unknown) {
  if (!(error instanceof CashfreeRequestError)) return handleApiError(res,error);
  return res.status(error.status).json({
   success:false,error:error.code,message:error.message,reference:error.reference,providerStatus:error.providerStatus,
+  providerField:error.validation?.field,providerCode:error.validation?.code,
  });
 }
 router.get('/billing/subscription',authMiddleware,requireRole('Owner','Manager'),async(req,res)=>{
