@@ -2,6 +2,7 @@ import SiteLink from "./SiteLink";
 import React from "react";
 import { MarketingRoute } from "../types";
 import BrandLogo from "../../shared/components/BrandLogo";
+import { BLOG_PATH, FOOD_COST_PATH, PETPOOJA_COMPARISON_PATH } from "../../../../shared/marketing-growth";
 import {
   ShieldCheck,
   Terminal,
@@ -196,6 +197,18 @@ export default function MarketingFooter({
                   Restaurant guides
                 </SiteLink>
               </li>
+              {([
+                { path: FOOD_COST_PATH, label: "Food cost calculator" },
+                { path: BLOG_PATH, label: "Blog" },
+                { path: PETPOOJA_COMPARISON_PATH, label: "Aatmyam Pos vs Petpooja" },
+              ] as const).map(link => (
+                <li key={link.path}>
+                  <SiteLink href={link.path} onNavigate={() => onNavigate(link.path)}
+                    className="text-[#E0E5DC] hover:text-[#6E8F45] transition">
+                    {link.label}
+                  </SiteLink>
+                </li>
+              ))}
               <li>
                 <SiteLink href="/contact"
                   onNavigate={() => onNavigate("/contact")}

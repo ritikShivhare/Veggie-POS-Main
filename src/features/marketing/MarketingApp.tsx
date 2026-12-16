@@ -2,6 +2,8 @@ import {updateDocumentSeo} from "./seo";
 import React, { useState, useEffect } from "react";
 import { isMarketingRoute, type MarketingRoute } from "./types";
 import { MARKETING_GUIDES } from "../../../shared/marketing-guides";
+import { getPageSeo, publicPagePath } from "../../../shared/marketing-seo";
+import { BLOG_PATH, BLOG_POSTS, FOOD_COST_PATH, PETPOOJA_COMPARISON_PATH } from "../../../shared/marketing-growth";
 import GuidePage from "./pages/GuidePage";
 import CafePage from "./pages/CafePage";
 import MarketingNav from "./components/MarketingNav";
@@ -14,6 +16,9 @@ import PricingPage from "./pages/PricingPage";
 import AboutPage from "./pages/AboutPage";
 import ResourcesPage from "./pages/ResourcesPage";
 import ContactPage from "./pages/ContactPage";
+import FoodCostPage from "./pages/FoodCostPage";
+import PetpoojaComparisonPage from "./pages/PetpoojaComparisonPage";
+import { BlogIndexPage, BlogPostPage } from "./pages/BlogPages";
 
 interface MarketingAppProps {
   initialRoute?: MarketingRoute;
@@ -29,14 +34,14 @@ export default function MarketingApp({
   onOpenSignup
 }: MarketingAppProps) {
   const [currentRoute, setCurrentRoute] = useState<MarketingRoute>(() => {
-    const path = typeof window === "undefined" ? initialRoute : (window.location.pathname.replace(/\/+$/, "") || "/");
+    const path = typeof window === "undefined" ? initialRoute : getPageSeo(window.location.href).path;
     return isMarketingRoute(path) ? path : initialRoute;
   });
 
   useEffect(() => {
     const handlePopState = () => {
       updateDocumentSeo();
-      const path = (window.location.pathname.replace(/\/+$/, "") || "/");
+      const path = getPageSeo(window.location.href).path;
       if (isMarketingRoute(path)) {
         setCurrentRoute(path);
       }
@@ -50,7 +55,7 @@ export default function MarketingApp({
 
   const handleNavigate = (route: MarketingRoute) => {
     setCurrentRoute(route);
-    window.history.pushState({}, "", route);
+    window.history.pushState({}, "", publicPagePath(route));
     updateDocumentSeo();
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -58,7 +63,15 @@ export default function MarketingApp({
   const renderActivePage = () => {
     const guide = MARKETING_GUIDES.find(item => item.path === currentRoute);
     if (guide) return <GuidePage guide={guide} onNavigate={handleNavigate} />;
+    const post = BLOG_POSTS.find(item => item.path === currentRoute);
+    if (post) return <BlogPostPage post={post} onNavigate={handleNavigate} />;
     switch (currentRoute) {
+      case FOOD_COST_PATH:
+        return <FoodCostPage />;
+      case PETPOOJA_COMPARISON_PATH:
+        return <PetpoojaComparisonPage onNavigate={handleNavigate} />;
+      case BLOG_PATH:
+        return <BlogIndexPage onNavigate={handleNavigate} />;
       case "/solutions/cafes":
         return <CafePage onNavigate={handleNavigate} />;
       case "/product":

@@ -53,25 +53,36 @@ it("expands FAQ answers that already exist in the document", async () => {
 });
 
 it("opens a guide through its native link and restores the resource list on browser Back", async () => {
-  await render("/resources");
-  const guide = host.querySelector('a[href="/resources/restaurant-pos-cost-guide"]')!;
+  await render("/resources/");
+  const guide = host.querySelector('a[href="/resources/restaurant-pos-cost-guide/"]')!;
   expect(guide).not.toBeNull();
   await act(async () => guide.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-  expect(location.pathname).toBe("/resources/restaurant-pos-cost-guide");
+  expect(location.pathname).toBe("/resources/restaurant-pos-cost-guide/");
   expect(host.querySelector("main article")).not.toBeNull();
-  expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://www.aatmyampos.in/resources/restaurant-pos-cost-guide");
+  expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://www.aatmyampos.in/resources/restaurant-pos-cost-guide/");
   await act(async () => {
     history.back();
     await new Promise(resolve => window.addEventListener("popstate", resolve, { once: true }));
   });
-  expect(location.pathname).toBe("/resources");
-  expect(host.querySelector('a[href="/resources/restaurant-pos-cost-guide"]')).not.toBeNull();
+  expect(location.pathname).toBe("/resources/");
+  expect(host.querySelector('a[href="/resources/restaurant-pos-cost-guide/"]')).not.toBeNull();
 });
 
 it("opens the next marketing page at the top without an animated scroll", async () => {
   await render("/");
-  const pricing = host.querySelector<HTMLAnchorElement>('footer a[href="/pricing"]')!;
+  const pricing = host.querySelector<HTMLAnchorElement>('footer a[href="/pricing/"]')!;
   await act(async () => pricing.click());
-  expect(location.pathname).toBe("/pricing");
+  expect(location.pathname).toBe("/pricing/");
   expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: "instant" });
+});
+
+it("closes the mobile drawer when a footer link changes the page", async () => {
+  await render("/tools/food-cost-calculator/");
+  const toggle = host.querySelector<HTMLButtonElement>('#mobile-nav-toggle-btn')!;
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  await act(async () => host.querySelector<HTMLAnchorElement>('footer a[href="/blog/"]')!.click());
+  expect(location.pathname).toBe("/blog/");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(host.querySelector("main h1")?.textContent).toBe("Restaurant POS buying guides");
 });

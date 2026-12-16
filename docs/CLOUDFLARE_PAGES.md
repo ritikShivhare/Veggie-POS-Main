@@ -8,3 +8,7 @@
 6. Test both hostnames, a direct guide URL, the contact form, and `/signup`. Use an authorized test lead for a live form submission. The website sends form and chat requests only when visitors use them. The Render service at `aatmyam-marketing-preview.onrender.com` must continue accepting requests at that hostname. Keep the Render POS service deployed and the Cashfree notify URL pointing directly to `https://aatmyam-marketing-preview.onrender.com/api/webhooks/cashfree`. Verify Render's APP_URL still points to the POS host for checkout returns.
 
 The historical Pages build for commit 9251339 reported failure without a compiler or installation error in the GitHub check. Its detailed build log is available in the authenticated Pages dashboard. If a retry fails, inspect the first error in **Deployments → Build log** before changing DNS.
+
+## Public URL format
+
+The public site uses trailing slashes, such as `/pricing/`. Cloudflare Pages serves the prerendered directory `index.html` files and permanently redirects extensionless paths, retaining the query string. Keep this native Pages behavior when adding edge rules. Render uses the same public URL format. The `/demo` and `/demo/` aliases redirect to the existing `/contact/` form, and the sitemap lists the canonical contact page.

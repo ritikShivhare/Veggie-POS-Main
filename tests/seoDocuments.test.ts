@@ -9,7 +9,9 @@ import {
   buildSitemap,
   buildRobots,
   buildLlms,
+  publicPagePath,
 } from "../shared/marketing-seo";
+import { BLOG_POSTS, FOOD_COST_PATH } from "../shared/marketing-growth";
 describe("Public search documents", () => {
   it("gives public pages unique metadata and canonical URLs on the chosen hostname", () => {
     expect(SITE_ORIGIN).toBe("https://www.aatmyampos.in");
@@ -22,14 +24,18 @@ describe("Public search documents", () => {
     for (const page of PUBLIC_PAGES) {
       const seo = getPageSeo(page.path);
       expect(seo.indexable).toBe(true);
-      expect(seo.canonical).toBe(SITE_ORIGIN + page.path);
+      expect(seo.canonical).toBe(SITE_ORIGIN + publicPagePath(page.path));
+      const head = new JSDOM(renderSeoHead(page.path)).window.document;
+      expect(head.querySelector('meta[property="og:title"]')?.getAttribute("content")).toBe(page.title);
+      expect(head.querySelector('meta[property="og:description"]')?.getAttribute("content")).toBe(page.description);
+      expect(head.querySelector('meta[property="og:url"]')?.getAttribute("content")).toBe(seo.canonical);
     }
     expect(getPageSeo("/pricing/?utm_source=qa").canonical).toBe(
-      SITE_ORIGIN + "/pricing",
+      SITE_ORIGIN + "/pricing/",
     );
     expect(
       getPageSeo("https://aatmyam-marketing-preview.onrender.com/product?utm_source=whatsapp&utm_medium=message").canonical,
-    ).toBe("https://www.aatmyampos.in/product");
+    ).toBe("https://www.aatmyampos.in/product/");
   });
   it.each([
     "/login",
@@ -63,10 +69,22 @@ describe("Public search documents", () => {
     expect(JSON.stringify(data)).not.toMatch(/aggregateRating|reviewRating/);
     expect(
       doc.querySelector('link[rel="canonical"]')?.getAttribute("href"),
-    ).toBe(SITE_ORIGIN + "/product");
+    ).toBe(SITE_ORIGIN + "/product/");
     expect(
       doc.querySelector('meta[property="og:image"]')?.getAttribute("content"),
     ).toBe(SITE_ORIGIN + "/aatmyam-logo.webp");
+  });
+  it("describes the calculator as a free INR web application and the post as an article", () => {
+    const readSchema = (path: string) => {
+      const doc = new JSDOM(renderSeoHead(path)).window.document;
+      return JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!)["@graph"];
+    };
+    expect(readSchema(FOOD_COST_PATH)).toContainEqual(expect.objectContaining({
+      "@type": "WebApplication", url: SITE_ORIGIN + publicPagePath(FOOD_COST_PATH),
+      offers: { "@type": "Offer", price: 0, priceCurrency: "INR" },
+    }));
+    const post = BLOG_POSTS[0];
+    expect(readSchema(post.path)).toContainEqual(expect.objectContaining({ "@type": "BlogPosting", headline: post.title }));
   });
   it("replaces metadata without duplicate titles and never reflects secrets into the head", () => {
     const template =
@@ -84,13 +102,13 @@ describe("Public search documents", () => {
       contentType: "application/xml",
     }).window.document;
     const urls = [...sitemap.querySelectorAll("loc")].map((x) => x.textContent);
-    expect(urls).toEqual(PUBLIC_PAGES.map((p) => SITE_ORIGIN + p.path));
+    expect(urls).toEqual(PUBLIC_PAGES.map((p) => SITE_ORIGIN + publicPagePath(p.path)));
     expect(urls.some((u) => /login|terminal|signup|api|\?/.test(u!))).toBe(
       false,
     );
     expect(buildRobots()).toContain("Sitemap: " + SITE_ORIGIN + "/sitemap.xml");
     expect(buildRobots()).not.toContain("Disallow: /login");
-    expect(buildLlms()).toContain("[Product](" + SITE_ORIGIN + "/product)");
+    expect(buildLlms()).toContain("[Product](" + SITE_ORIGIN + "/product/)");
     expect(buildLlms()).not.toMatch(/#1|guaranteed ranking|five.star/i);
   });
 });

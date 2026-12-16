@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { MarketingRoute } from "../types";
 import { MARKETING_GUIDES, guideReadTime } from "../../../../shared/marketing-guides";
+import { BILLING_PRICE_GUIDE_PATH, BLOG_PATH, FOOD_COST_PATH, PETPOOJA_COMPARISON_PATH } from "../../../../shared/marketing-growth";
 import SiteLink from "../components/SiteLink";
 import {
   BookOpen,
@@ -47,6 +48,17 @@ export default function ResourcesPage({ onNavigate }: ResourcesPageProps) {
             <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
               Practical guides, worked examples and setup checklists for independent restaurant and café owners. Examples are illustrative; use your own operating records.
             </p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-[#375125]">
+              {([
+                { path: FOOD_COST_PATH, label: "Free food cost calculator" },
+                { path: PETPOOJA_COMPARISON_PATH, label: "Aatmyam Pos vs Petpooja" },
+                { path: BLOG_PATH, label: "Blog" },
+                { path: BILLING_PRICE_GUIDE_PATH, label: "2026 restaurant billing price guide" },
+              ] as const).map(link => (
+                <li key={link.path}><SiteLink href={link.path} onNavigate={() => onNavigate(link.path)}
+                  className="underline underline-offset-4">{link.label}</SiteLink></li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
