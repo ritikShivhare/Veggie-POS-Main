@@ -15,7 +15,7 @@ export function getAnalyticsPage(address: string) {
     for (const key of url.searchParams.keys()) if (!campaignKeys.has(key)) return null;
     const seo = getPageSeo(url.pathname);
     if (!seo.indexable) return null;
-    const location = new URL(seo.path, url.origin);
+    const location = new URL(seo.canonicalPath, url.origin);
     for (const key of campaignKeys) {
       const value = url.searchParams.get(key);
       // Campaign labels, not email addresses, phone numbers, customer names or free text.

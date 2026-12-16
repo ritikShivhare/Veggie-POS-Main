@@ -46,7 +46,7 @@ describe("Website visit statistics", () => {
     expect(browser[`ga-disable-${WEBSITE_MEASUREMENT_ID}`]).toBe(true);
     analytics.syncPage();
     expect(views()).toHaveLength(2);
-    expect(views()[1][2].page_location).toBe("https://www.aatmyampos.in/pricing");
+    expect(views()[1][2].page_location).toBe("https://www.aatmyampos.in/pricing/");
     expect(commands().filter((x: unknown[]) => x[0] === "config").every((x: any[]) => x[2].send_page_view === false)).toBe(true);
   });
   it("blocks private navigation before Google's automatic history listener can observe it", () => {
@@ -73,7 +73,7 @@ describe("Website visit statistics", () => {
     analytics = createWebsiteAnalytics(window); analytics.setScopeAllowed(true);
     history.pushState({}, "", "/product"); analytics.choose("granted"); script()!.dispatchEvent(new Event("load"));
     const config = commands().find((x: unknown[]) => x[0] === "config");
-    expect(config[2]).toMatchObject({ campaign_source: "whatsapp", campaign_medium: "social", campaign_name: "restaurant_outreach", page_location: "https://www.aatmyampos.in/product?utm_source=whatsapp&utm_medium=social&utm_campaign=restaurant_outreach" });
+    expect(config[2]).toMatchObject({ campaign_source: "whatsapp", campaign_medium: "social", campaign_name: "restaurant_outreach", page_location: "https://www.aatmyampos.in/product/?utm_source=whatsapp&utm_medium=social&utm_campaign=restaurant_outreach" });
     analytics.syncPage(); expect(views()).toHaveLength(1);
     expect(JSON.stringify(commands())).not.toMatch(/user_id|user_properties|phone|email_address|pin/);
   });
@@ -99,7 +99,7 @@ describe("Analytics address filtering", () => {
     expect(getAnalyticsPage("https://www.aatmyampos.in" + path)).toBeNull();
   });
   it("uses only public page titles and safe campaign labels on either hostname", () => {
-    expect(getAnalyticsPage("https://aatmyam-marketing-preview.onrender.com/pricing?utm_source=email&utm_medium=email&utm_campaign=november")).toMatchObject({ location: "https://aatmyam-marketing-preview.onrender.com/pricing?utm_source=email&utm_medium=email&utm_campaign=november" });
+    expect(getAnalyticsPage("https://aatmyam-marketing-preview.onrender.com/pricing?utm_source=email&utm_medium=email&utm_campaign=november")).toMatchObject({ location: "https://aatmyam-marketing-preview.onrender.com/pricing/?utm_source=email&utm_medium=email&utm_campaign=november" });
     expect(getAnalyticsPage("https://unrelated.example/")).toBeNull();
   });
 });
