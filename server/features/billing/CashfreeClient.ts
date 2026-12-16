@@ -15,7 +15,7 @@ export interface CashfreeGateway {
 
 type CashfreeOperation = 'create-link' | 'get-link' | 'cancel-link' | 'get-orders' | 'get-payments' | 'get-refunds';
 type CashfreeErrorCode = 'PAYMENT_GATEWAY_UNAVAILABLE' | 'CASHFREE_NOT_FOUND' | 'CASHFREE_ACCESS_DENIED' | 'CASHFREE_REQUEST_REJECTED' | 'CASHFREE_UNAVAILABLE';
-type CashfreeValidation = {field?: string; code?: string};
+type CashfreeValidation = {field?: string; code?: string; format: 'json' | 'unreadable'};
 
 const checkoutFields = [
  'customer_phone', 'customer_email', 'customer_name', 'customer_details', 'link_expiry_time',
@@ -26,18 +26,23 @@ const checkoutFieldPattern = new RegExp(`(?:^|[^a-z0-9])(?:(?:customer_details|l
 const safeProviderCodes = new Set([
  'request_failed', 'invalid_request', 'invalid_request_error', 'validation_error',
  'link_already_exists', 'link_id_already_exists', 'order_already_exists',
+ 'Paymentlink_create_failed', 'version_invalid', 'customer_phone_invalid', 'customer_email_invalid',
+ 'domain_name_refererString', 'payment_gateway_inactive', 'payment_gateway_inactive_request_failed',
+ 'merchant_get_not_found', 'authentication_error', 'checkout_config_not_found',
 ]);
 
-function checkoutValidation(body: unknown): CashfreeValidation | undefined {
- if (!body || typeof body !== 'object') return;
- const {code, field, param, message} = body as Record<string, unknown>;
+function checkoutValidation(body: unknown): CashfreeValidation {
+ if (body === undefined) return {format:'unreadable'};
+ if (!body || typeof body !== 'object') return {format:'json'};
+ const {code, error_code, field, param, message, error_description} = body as Record<string, unknown>;
  // The upstream response can repeat contact details. Keep only recognized field and code names.
- const description = typeof message === 'string' ? message.split(/\b(?:value received|received value|provided value)\b/i, 1)[0] : undefined;
- const matchedField = [field, param, code, description]
+ const descriptions = [message, error_description].map(value => typeof value === 'string'
+  ? value.split(/\b(?:value received|received value|provided value)\b/i, 1)[0] : undefined);
+ const matchedField = [field, param, code, error_code, ...descriptions]
   .map(value => typeof value === 'string' ? checkoutFieldPattern.exec(value)?.[1]?.toLowerCase() : undefined)
   .find(Boolean);
- const safeCode = typeof code === 'string' && safeProviderCodes.has(code) ? code : undefined;
- if (matchedField || safeCode) return {field:matchedField,code:safeCode};
+ const safeCode = [code, error_code].find((value): value is string => typeof value === 'string' && safeProviderCodes.has(value));
+ return {format:'json',field:matchedField,code:safeCode};
 }
 
 export class CashfreeRequestError extends Error {
@@ -97,6 +102,7 @@ export class CashfreeClient implements CashfreeGateway {
 
   console.warn('[CASHFREE_REQUEST_FAILED]', {
    mode, operation, providerStatus, reference,
+   ...(validation ? {providerResponseFormat:validation.format} : {}),
    ...(validation?.field ? {providerField:validation.field} : {}),
    ...(validation?.code ? {providerCode:validation.code} : {}),
   });
@@ -104,9 +110,9 @@ export class CashfreeClient implements CashfreeGateway {
    throw new CashfreeRequestError('Cashfree denied API access. Ask the service owner to verify the Payment Gateway credentials and API permissions.', 'CASHFREE_ACCESS_DENIED', 503, reference, providerStatus);
   }
   if (rejected) {
-   const message = validation?.field
-    ? `Cashfree rejected checkout field ${validation.field}. Use the reference to review the failed request in Cashfree API Logs.`
-    : 'Cashfree rejected the request. Use the reference to review the failed request in Cashfree API Logs.';
+   const rejection = validation?.field ? `Cashfree rejected checkout field ${validation.field}.` : 'Cashfree rejected the request.';
+   const codeMessage = validation?.code ? ` Cashfree error code ${validation.code}.` : '';
+   const message = `${rejection}${codeMessage} Use the reference to review the failed request in Cashfree API Logs.`;
    throw new CashfreeRequestError(message, 'CASHFREE_REQUEST_REJECTED', 503, reference, providerStatus, validation);
   }
   throw new CashfreeRequestError('Cashfree could not complete the request. Try again or check the payment status.', 'CASHFREE_UNAVAILABLE', 503, reference, providerStatus);

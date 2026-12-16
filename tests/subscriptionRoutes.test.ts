@@ -86,6 +86,7 @@ describe('lifecycle command boundaries',()=>{
    expect(JSON.stringify(result)).not.toContain('private-provider-payload');
    expect(logs).toHaveBeenCalledWith('[CASHFREE_REQUEST_FAILED]',{
     mode:'production',operation:'create-link',providerStatus,reference:createReference,
+    ...(providerStatus===400 || providerStatus===422 ? {providerResponseFormat:'json'} : {}),
    });
    expect(JSON.stringify(logs.mock.calls)).not.toContain('private-provider-payload');
   }finally{
@@ -98,6 +99,9 @@ describe('lifecycle command boundaries',()=>{
   [{code:'request_failed',message:'customer_details.customer_phone is invalid. Value received: private-contact'},'customer_phone','request_failed'],
   [{code:'private-provider-code',param:'link_meta.return_url',message:'private-merchant-value'},'return_url',undefined],
   [{code:'request_failed',message:'Invalid request. Value received: private-name customer_email'},undefined,'request_failed'],
+  [{error_code:'Paymentlink_create_failed',error_description:'private-provider-description'},undefined,'Paymentlink_create_failed'],
+  [{error_code:'customer_email_invalid',error_description:'private-contact'},'customer_email','customer_email_invalid'],
+  ['private-non-json-response',undefined,undefined],
  ])('keeps only safe field and code names from a Cashfree checkout validation error',async(body,providerField,providerCode)=>{
   vi.stubEnv('CASHFREE_ENV','production');
   vi.stubEnv('CASHFREE_APP_ID','fixture-app');
@@ -106,7 +110,8 @@ describe('lifecycle command boundaries',()=>{
   const logs=vi.spyOn(console,'warn').mockImplementation(()=>{});
   const fetchSpy=vi.spyOn(globalThis,'fetch').mockImplementation(async(input,init)=>{
    if(!String(input).startsWith('https://api.cashfree.com/pg/links')) return localFetch(input,init);
-   return init?.method==='POST' ? Response.json(body,{status:400}) : Response.json({}, {status:404});
+   if(init?.method!=='POST') return Response.json({}, {status:404});
+   return typeof body==='string' ? new Response(body,{status:400}) : Response.json(body,{status:400});
   });
   try{
    const response=await request('/billing/create-checkout-session',{
@@ -117,7 +122,9 @@ describe('lifecycle command boundaries',()=>{
    expect(result.providerField).toBe(providerField);
    expect(result.providerCode).toBe(providerCode);
    if(providerField) expect(result.message).toContain(providerField);
+   if(providerCode) expect(result.message).toContain(providerCode);
    const diagnostic=logs.mock.calls.find(([tag])=>tag==='[CASHFREE_REQUEST_FAILED]')?.[1];
+   expect(diagnostic?.providerResponseFormat).toBe(typeof body==='string'?'unreadable':'json');
    expect(diagnostic?.providerField).toBe(providerField);
    expect(diagnostic?.providerCode).toBe(providerCode);
    expect(JSON.stringify({result,diagnostic})).not.toContain('private-');
