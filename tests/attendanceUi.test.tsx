@@ -20,7 +20,7 @@ it("shows removed staff in history, exposes the correct team actions, and includ
   const staff: StaffMember[] = [{id:"active",name:"Ravi",role:"Waiter",permissions:[],pin:""}];
   const previous: Shift = {
     id:"closed", staffId:"former", staffName:"Neha", role:"Waiter", status:"Completed",
-    startTime:`${month}-01T04:30:00Z`, endTime:`${month}-01T14:00:00Z`,
+    startTime:`${month}-01T05:00:00Z`, endTime:`${month}-01T14:00:00Z`,
     scheduledStartTime:`${month}-01T04:30:00Z`, scheduledEndTime:`${month}-01T12:30:00Z`,
   };
   const open: Shift = {...previous,id:"open",staffId:"active",staffName:"Ravi",endTime:undefined,status:"Active"};
@@ -30,7 +30,7 @@ it("shows removed staff in history, exposes the correct team actions, and includ
     await act(async () => root.render(<DutyLogs {...props} mode="logs" />));
     const [current, history] = [...container.querySelectorAll("article")];
     expect(history.textContent).toContain("Removed / Inactive");
-    expect(history.textContent).toContain("Overtime 1h 30m");
+    expect(history.textContent).toContain("Regular 8h 0m · Overtime 1h 0m");
     expect(history.textContent).not.toContain("End Shift");
     const end = [...current.querySelectorAll("button")].find(button => button.textContent === "End Shift")!;
     await act(async () => end.click());
@@ -40,7 +40,7 @@ it("shows removed staff in history, exposes the correct team actions, and includ
     expect(container.querySelector('[role="dialog"]')?.textContent).toContain("Edit Duty Log · Neha");
     await act(async () => root.render(<DutyLogs {...props} mode="summary" />));
     const former = [...container.querySelectorAll("tbody tr")].find(row => row.textContent?.includes("Neha"));
-    expect([...former!.querySelectorAll("td")].map(cell => cell.textContent)).toEqual(["1","9h 30m","1h 30m","0"]);
+    expect([...former!.querySelectorAll("td")].map(cell => cell.textContent)).toEqual(["1","9h 0m","1h 0m","0"]);
   } finally {
     await act(async () => root.unmount());
     container.remove();

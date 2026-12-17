@@ -44,14 +44,17 @@ export function scheduledDuty(value: string, schedule: DutySchedule | undefined)
 }
 
 export function dutyHours(shift: Shift, lower = -Infinity, upper = Infinity) {
-  const start = Math.max(Date.parse(shift.startTime), lower);
+  const clockIn = Date.parse(shift.startTime);
+  const start = Math.max(clockIn, lower);
   const end = Math.min(Date.parse(shift.endTime || ""), upper);
   if (!(end > start)) return { total: 0, regular: 0, overtime: 0, scheduled: false };
   const plannedStart = Date.parse(shift.scheduledStartTime || "");
   const plannedEnd = Date.parse(shift.scheduledEndTime || "");
   const scheduled = plannedEnd > plannedStart;
   const total = end - start;
-  const regular = scheduled ? Math.max(0, Math.min(end, plannedEnd) - Math.max(start, plannedStart)) : total;
+  // Apply the makeup time once to the full shift, even when reporting only one month.
+  const regularEnd = plannedEnd + Math.max(0, clockIn - plannedStart);
+  const regular = scheduled ? Math.max(0, Math.min(end, regularEnd) - Math.max(start, plannedStart)) : total;
   return { total, regular, overtime: total - regular, scheduled };
 }
 
