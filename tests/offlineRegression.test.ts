@@ -4,6 +4,9 @@ import { VeggiePOSLocalDatabase } from '../src/features/shared/services/offline/
 import { OfflineRepository } from '../src/features/shared/services/offline/OfflineRepository';
 import { OfflineSyncEngine } from '../src/features/shared/services/offline/OfflineSyncEngine';
 import { ApiClient } from '../src/features/shared/services/api';
+import { offlineRepository } from '../src/features/shared/services/offline';
+import { closeDutyShift } from '../src/features/staff/closeDutyShift';
+import type { Shift } from '../src/features/shared/types';
 import Dexie from 'dexie';
 let db: VeggiePOSLocalDatabase, repo: OfflineRepository;
 describe('Deployment audit: offline invariants', () => {
@@ -33,6 +36,37 @@ describe('Deployment audit: offline invariants', () => {
     await repo.applyShiftClosure('tenant-a', [closed]);
     expect((await repo.getAllOutbox('tenant-a')).map(q => q.entityId)).toEqual(['other']);
     expect((await repo.getShifts('tenant-a')).map(s => [s.id,s.status])).toEqual([['actual','Completed'],['other','Active']]);
+  });
+  it('ends the canonical shift when a device still shows its duplicate offline clock-in', async () => {
+    const tenant = 'duty-' + crypto.randomUUID();
+    const pending: Shift = {id:'local',staffId:'waiter',staffName:'Waiter',role:'Waiter',status:'Active',startTime:'2026-01-01T10:15:00Z'};
+    const canonical: Shift = {...pending,id:'canonical',startTime:'2026-01-01T10:00:00Z',version:1};
+    const closed: Shift = {...canonical,status:'Completed',endTime:'2026-01-01T18:00:00Z',version:2};
+    await offlineRepository.recordShiftOffline(tenant, pending);
+    const requests: string[] = [];
+    vi.stubGlobal('window', {dispatchEvent:vi.fn()});
+    try {
+      vi.spyOn(ApiClient, 'authenticatedFetch').mockImplementation(async path => {
+        requests.push(path);
+        if (path === '/api/shifts/local/end') return Response.json({error:'NOT_FOUND'}, {status:404});
+        if (path === '/api/shifts') return Response.json({success:true,data:[canonical]});
+        if (path === '/api/shifts/canonical/end') return Response.json({success:true,shift:closed});
+        throw new Error(`Unexpected request ${path}`);
+      });
+      expect(await closeDutyShift(tenant, pending)).toMatchObject({shift:closed});
+      expect(requests).toEqual(['/api/shifts/local/end','/api/shifts','/api/shifts/canonical/end']);
+      expect(await offlineRepository.getAllOutbox(tenant)).toHaveLength(0);
+      expect(await offlineRepository.getShifts(tenant)).toMatchObject([closed]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('keeps a newer manual duty correction when a stale snapshot arrives', async () => {
+    const corrected: Shift = {id:'duty',staffId:'waiter',staffName:'Waiter',role:'Waiter',status:'Completed',
+      startTime:'2026-01-01T10:00:00Z',endTime:'2026-01-01T18:00:00Z',version:3};
+    await repo.applyShiftClosure('tenant-a', [{...corrected,tenantId:'tenant-a',updatedAt:new Date().toISOString()}]);
+    await repo.saveShifts('tenant-a', [{...corrected,endTime:'2026-01-02T05:00:00Z',version:2}]);
+    expect(await repo.getShifts('tenant-a')).toMatchObject([corrected]);
   });
   it('resumes auth_error operations after renewed session', async () => {
     const item = await repo.recordOrderOffline('tenant-a', { id: 'auth-order', items: [], total: 100, status: 'Pending' });

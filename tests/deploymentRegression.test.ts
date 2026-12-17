@@ -264,10 +264,17 @@ describe('Deployment audit: expected secure and consistent behavior', () => {
     const start = {id:'cash-duty', staffId:'audit-cashier', status:'Active'};
     expect((await request('/shifts', start, cashier.sessionId)).status).toBe(200);
     expect((await request('/shifts/cash-duty/end', {}, cashier.sessionId)).status).toBe(400);
+    await shiftRepo.add(tid, {id:'old-duty',staffId:'audit-cashier',staffName:'Audit cashier',role:'Cashier',
+      startTime:'2026-01-01T04:30:00Z',endTime:'2026-01-01T12:30:00Z',status:'Completed'});
     const removed = await request('/staff/audit-cashier', undefined, owner.sessionId, 'DELETE');
     expect(removed.data.closedShifts).toMatchObject([{id:start.id, status:'Completed', endTime:expect.any(String)}]);
     expect(await shiftRepo.getById(tid, start.id)).toMatchObject(removed.data.closedShifts[0]);
     expect((await request('/shifts', {...start,id:'delayed'}, owner.sessionId)).data.error).toBe('STAFF_INACTIVE');
+    expect((await request('/shifts', undefined, cashier.sessionId)).status).toBe(401);
+    expect((await request('/auth/login', {tenantId:tid,pin:'75418'})).status).toBe(401);
+    const logs = (await request('/shifts', undefined, owner.sessionId)).data.data;
+    expect(logs).toEqual(expect.arrayContaining([expect.objectContaining({id:'old-duty', status:'Completed', endTime:'2026-01-01T12:30:00Z'})]));
+    expect(logs.filter((log: any) => log.staffId === 'audit-cashier' && log.status === 'Active')).toHaveLength(0);
   });
   it('repairs an existing open log for a previously deactivated staff member during sync', async () => {
     const member = await staffRepo.getById(tid, 'audit-cashier');
@@ -284,6 +291,49 @@ describe('Deployment audit: expected secure and consistent behavior', () => {
     expect(ended.data.shift).toMatchObject({status:'Completed',endTime:expect.any(String)});
     expect((await request('/shifts/owner-duty/end', {}, owner.sessionId)).data.shift).toEqual(ended.data.shift);
     expect((await request('/shifts', start, owner.sessionId)).data.data).toEqual(ended.data.shift);
+  });
+  it('allows an owner to end a waiter shift while another staff member cannot', async () => {
+    const waiter = {id:'waiter',name:'Waiter',role:'Waiter',permissions:['billing'],pin:'84732'};
+    await staffRepo.add(tid, waiter);
+    const session = await sessionService.createSession(tid, waiter.id, waiter.name, waiter.role, '127.0.0.1', 'Audit', waiter.permissions);
+    await request('/shifts', {id:'waiter-duty', staffId:waiter.id, status:'Active'}, session.sessionId);
+    expect((await request('/shifts/waiter-duty/end', {}, cashier.sessionId)).status).toBe(403);
+    const result = await request('/shifts/waiter-duty/end', {}, owner.sessionId);
+    expect(result.data.shift).toMatchObject({id:'waiter-duty', status:'Completed', endTime:expect.any(String)});
+    expect((await request('/shifts/waiter-duty/end', {}, session.sessionId)).data.shift).toEqual(result.data.shift);
+  });
+  it('lets an owner close a cashier shift through drawer reconciliation', async () => {
+    await request('/shifts', {id:'drawer-shift', staffId:'audit-cashier', status:'Active', openingCash:50}, cashier.sessionId);
+    expect((await request('/shifts/drawer-shift/end', {}, owner.sessionId)).status).toBe(400);
+    const result = await request('/shifts/drawer-shift/close-blind', {physicalCashCount:50}, owner.sessionId);
+    expect(result.data.shift).toMatchObject({id:'drawer-shift', status:'Completed', endTime:expect.any(String)});
+  });
+  it('snapshots the default schedule and keeps it separate from authentication', async () => {
+    const path = '/duty-schedules/audit-cashier';
+    expect((await request(path, {schedule:{start:'10:00',end:'18:00'}}, cashier.sessionId, 'PUT')).status).toBe(403);
+    expect((await request(path, {schedule:{start:'10:00',end:'18:00'}}, owner.sessionId, 'PUT')).status).toBe(200);
+    const result = await request('/shifts', {id:'scheduled-duty',staffId:'audit-cashier',status:'Active'}, cashier.sessionId);
+    expect(result.data.data).toMatchObject({
+      scheduledStartTime:expect.stringMatching(/T04:30:00.000Z$/),
+      scheduledEndTime:expect.stringMatching(/T12:30:00.000Z$/),
+    });
+    expect((await request(path, {schedule:null}, owner.sessionId, 'PUT')).status).toBe(200);
+    expect(await shiftRepo.getById(tid, 'scheduled-duty')).toMatchObject(result.data.data);
+  });
+  it('lets only the owner correct attendance without changing cash ledger boundaries', async () => {
+    const start = '2026-01-01T04:30:00.000Z';
+    await shiftRepo.add(tid, {id:'forgotten-duty',staffId:'audit-cashier',staffName:'Audit cashier',role:'Cashier',startTime:start,status:'Active'});
+    await shiftRepo.add(tid, {id:'later-duty',staffId:'audit-cashier',staffName:'Audit cashier',role:'Cashier',
+      startTime:'2026-01-02T04:30:00Z',endTime:'2026-01-02T12:30:00Z',status:'Completed'});
+    const path = '/shifts/forgotten-duty/attendance';
+    const correction = {version:1,startTime:'2026-01-01T04:45:00.000Z',endTime:'2026-01-01T13:15:00.000Z',reason:'Forgot to clock out'};
+    expect((await request(path, correction, cashier.sessionId, 'PATCH')).status).toBe(403);
+    expect((await request(path, {...correction,endTime:'2026-01-02T05:00:00Z'}, owner.sessionId, 'PATCH')).status).toBe(409);
+    const saved = await request(path, correction, owner.sessionId, 'PATCH');
+    expect(saved.data.shift).toMatchObject({version:2,startTime:correction.startTime,endTime:correction.endTime,status:'Completed',cashLedgerStartTime:start});
+    expect((await request(path, correction, owner.sessionId, 'PATCH')).status).toBe(409);
+    const pastEdit = {...correction,version:2,endTime:'2026-01-01T13:00:00.000Z'};
+    expect((await request(path, pastEdit, owner.sessionId, 'PATCH')).data.shift).toMatchObject({version:3,endTime:pastEdit.endTime});
   });
   it('includes cash paid during a shift for an order originally placed before it',async()=>{
     await orderRepo.saveAll(tid,[order('old-order',{date:new Date(Date.now()-86400000).toISOString()})]);
