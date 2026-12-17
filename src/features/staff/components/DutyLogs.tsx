@@ -204,7 +204,7 @@ export default function DutyLogs({shifts, staff, tenantId, mode, isOwner, canEnd
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-bold text-white">Monthly Summary</h2>
-          <p className="text-xs text-slate-400">India time (IST). Days present include recorded clock-ins. Hours use logs with both times.</p>
+          <p className="text-xs text-slate-400">India time (IST). Hours use logs with both times. Time after the scheduled end covers late arrival first.</p>
         </div>
         <label className="space-y-1 text-xs">Month <input type="month" className={inputClass} value={month} onChange={event => setMonth(event.target.value)} /></label>
       </div>
@@ -241,6 +241,7 @@ export default function DutyLogs({shifts, staff, tenantId, mode, isOwner, canEnd
           </select>
         </label>
       </div>
+      <p className="mb-3 text-xs text-slate-400">Time after the scheduled end covers late arrival before counting as overtime.</p>
       {notice && <p role={notice.error ? "alert" : "status"} className={`mb-3 text-sm ${notice.error ? "text-rose-300" : "text-emerald-300"}`}>{notice.text}</p>}
       <div className="flex-1 space-y-3 overflow-y-auto">
         {!logs.length && <p className="p-4 text-sm text-slate-400">No duty logs to show.</p>}
