@@ -5,12 +5,13 @@ import React, { useState, useEffect } from "react";
 import { Shift, StaffMember, StaffRole, RestaurantTenant } from "../shared/types";
 import { Clock, Play, LogOut, CheckCircle2, UserCheck, Eye, UserPlus, AlertCircle, ShieldAlert, Trash2, UserMinus, Zap, QrCode, Smartphone, Share2 } from "lucide-react";
 import { ApiClient } from "../shared/services/api";
+import DutyLogs from "./components/DutyLogs";
 import StaffQrModal from "./components/StaffQrModal";
 
 interface StaffShiftsProps {
   shifts: Shift[];
   activeShift: Shift | null;
-  onShiftAction: () => void;
+  onShiftAction: (shiftToClose: Shift | null) => void;
   currentStaff: StaffMember;
   staffList: StaffMember[];
   onUpdateStaffList: (staff: StaffMember[]) => void;
@@ -36,12 +37,15 @@ export default function StaffShifts({
   const planCapacity = billingPlan?.limits?.staffCount ?? (planName === "pro" ? 10 : planName === "enterprise" ? 25 : 3);
   const activeStaff = staffList.filter(s=>s.role!=="Owner" && isActiveStaff(s));
   const hasReachedLimit = activeStaff.length >= planCapacity;
-  const [activeSubTab, setActiveSubTab] = useState<"duty" | "logs">("duty");
+  const [activeSubTab, setActiveSubTab] = useState<"duty" | "logs" | "summary">("duty");
   const [localDeleteId, setLocalDeleteId] = useState<string | null>(null);
   const [showStaffQrModal, setShowStaffQrModal] = useState<boolean>(false);
 
   // Blind Shift Close Modal State (Problem 6)
-  const [showBlindModal, setShowBlindModal] = useState(false);
+  const [cashierShift, setCashierShift] = useState<Shift | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [closeNotice, setCloseNotice] = useState<{text: string; error?: boolean} | null>(null);
+  const tenantId = activeTenant?.tenantId || localStorage.getItem("veggiepos_active_tenant_id") || "";
   const [physicalCashVal, setPhysicalCashVal] = useState("");
   const [blindStep, setBlindStep] = useState<"count" | "override">("count");
   const [varianceInfo, setVarianceInfo] = useState<{ expected: number; physical: number; variance: number } | null>(null);
@@ -51,10 +55,38 @@ export default function StaffShifts({
   // Filter shift records: standard staff only see their own records, managers see all
   const displayedShifts = shifts.filter((s) => isManagerOrOwner || s.staffId === currentStaff.id);
   const isCashierRole = currentStaff.role.toLowerCase() === "cashier";
+  const needsCashCount = isCashierRole || activeShift?.role === "Cashier";
+
+  const showCashCount = (shift: Shift) => {
+    setCashierShift(shift);
+    setPhysicalCashVal("");
+    setBlindStep("count");
+    setVarianceInfo(null);
+    setOverridePin("");
+    setBlindError(null);
+  };
+
+  const endTeamShift = async (shift: Shift) => {
+    if (closing) return;
+    setCloseNotice(null);
+    if (shift.role === "Cashier" || (shift.staffId === currentStaff.id && isCashierRole)) {
+      showCashCount(shift);
+      return;
+    }
+    setClosing(true);
+    try {
+      await closeDutyShift(tenantId, shift);
+      setCloseNotice({text: `${shift.staffName}'s shift ended.`});
+    } catch (error) {
+      setCloseNotice({text: error instanceof Error ? error.message : "Could not end the shift.", error: true});
+    } finally {
+      setClosing(false);
+    }
+  };
 
   // Blind shift submit handler
   const handleBlindCloseSubmit = async () => {
-    if (!activeShift) return;
+    if (!cashierShift || closing) return;
     setBlindError(null);
 
     const countNum = parseFloat(physicalCashVal);
@@ -63,8 +95,9 @@ export default function StaffShifts({
       return;
     }
 
+    setClosing(true);
     try {
-      const payload: any = { physicalCashCount: countNum };
+      const payload: {physicalCashCount: number; managerPin?: string} = { physicalCashCount: countNum };
       if (blindStep === "override") {
         if (!overridePin || overridePin.length < 4 || overridePin.length > 6) {
           setBlindError("Please enter a valid 4-6 digit Manager/Owner PIN for variance override.");
@@ -73,9 +106,9 @@ export default function StaffShifts({
         payload.managerPin = overridePin;
       }
 
-      const currentTenantId = activeTenant?.tenantId || localStorage.getItem("veggiepos_active_tenant_id") || "";
-      const data = await closeDutyShift(currentTenantId, activeShift, payload);
+      const data = await closeDutyShift(tenantId, cashierShift, payload);
       if (data.requireManagerOverride) {
+        setCashierShift({...cashierShift, id: data.shiftId});
         setBlindStep("override");
         setVarianceInfo({
           expected: data.expectedCash,
@@ -91,8 +124,8 @@ export default function StaffShifts({
         return;
       }
 
-      alert(`Shift successfully closed! ${data.message || ""}`);
-      setShowBlindModal(false);
+      setCloseNotice({text: `${cashierShift.staffName}'s shift ended.`});
+      setCashierShift(null);
       setPhysicalCashVal("");
       setBlindStep("count");
       setVarianceInfo(null);
@@ -100,6 +133,8 @@ export default function StaffShifts({
       setBlindError(null);
     } catch (err: any) {
       setBlindError(err.message || "Failed to communicate with server.");
+    } finally {
+      setClosing(false);
     }
   };
 
@@ -222,7 +257,7 @@ export default function StaffShifts({
     try {
       const response=await ApiClient.authenticatedFetch(`/api/staff/${encodeURIComponent(staffId)}`,{method:"DELETE"});const data=await response.json();
       if(!response.ok || !data.success) throw new Error(data.message || data.error || "Staff removal failed.");
-      if (Array.isArray(data.closedShifts)) await offlineRepository.applyShiftClosure(activeTenant?.tenantId || "", data.closedShifts, staffId);
+      if (Array.isArray(data.closedShifts)) await offlineRepository.applyShiftClosure(tenantId, data.closedShifts, staffId);
       try { await refreshStaffList(); }
       catch { setNeedsRefresh(true); throw new Error("Staff was deactivated, but the staff list could not refresh. Reload to confirm the current list."); }
       setLocalDeleteId(null);
@@ -274,6 +309,12 @@ export default function StaffShifts({
           <UserCheck className="w-3.5 h-3.5" />
           <span>{isManagerOrOwner ? "All Team Duty Logs" : "Your Duty Logs"}</span>
         </button>
+        {isOwner && (
+          <button type="button" onClick={() => setActiveSubTab("summary")}
+            className={`whitespace-nowrap rounded-xl px-4 py-2 font-semibold ${activeSubTab === "summary" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"}`}>
+            Monthly Summary
+          </button>
+        )}
       </div>
 
       {/* Content area */}
@@ -322,22 +363,11 @@ export default function StaffShifts({
 
                 <button
                   onClick={() => {
-                    if (activeShift) {
-                      if (isCashierRole) {
-                        setShowBlindModal(true);
-                        setPhysicalCashVal("");
-                        setBlindStep("count");
-                        setVarianceInfo(null);
-                        setOverridePin("");
-                        setBlindError(null);
-                      } else {
-                        // Directly clock out for Waiter, Chef, Manager, Owner, and other roles
-                        onShiftAction();
-                      }
-                    } else {
-                      onShiftAction();
-                    }
+                    setCloseNotice(null);
+                    if (activeShift && needsCashCount) showCashCount(activeShift);
+                    else onShiftAction(activeShift);
                   }}
+                  disabled={closing}
                   className={`w-full py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center space-x-2 shadow-lg transition duration-150 ${
                     activeShift
                       ? "bg-rose-500 hover:bg-rose-600 text-white shadow-rose-500/10 hover:shadow-rose-500/20"
@@ -349,7 +379,7 @@ export default function StaffShifts({
                     <>
                       <LogOut className="w-4.5 h-4.5" />
                       <span>
-                        {isCashierRole ? "Clock Out & End Shift (Cash Count)" : "Clock Out & End Shift"}
+                        {needsCashCount ? "Clock Out & End Shift (Cash Count)" : "Clock Out & End Shift"}
                       </span>
                     </>
                   ) : (
@@ -359,6 +389,7 @@ export default function StaffShifts({
                     </>
                   )}
                 </button>
+                {closeNotice && <p role={closeNotice.error ? "alert" : "status"} className={`text-xs ${closeNotice.error ? "text-rose-300" : "text-emerald-300"}`}>{closeNotice.text}</p>}
               </div>
 
               {/* Team membership and staff credentials are Owner-only; managers keep shift oversight. */}
@@ -655,83 +686,29 @@ export default function StaffShifts({
             </div>
           </div>
         ) : (
-          <div className="flex-1 bg-slate-900/40 border border-slate-800/60 rounded-3xl p-5 flex flex-col overflow-hidden shadow-xl">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800 shrink-0">
-              <h2 className="text-sm font-display font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-slate-500" />
-                {isManagerOrOwner ? "All Team Duty logs" : "Your Duty logs"}
-              </h2>
-              <span className="text-[10px] text-slate-500 font-mono">
-                showing {displayedShifts.length} items
-              </span>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-              {displayedShifts.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center p-8 text-slate-500">
-                  <span className="text-3xl filter grayscale mb-2">⏱️</span>
-                  <p className="text-sm font-semibold">No shift history found</p>
-                  <p className="text-xs text-slate-600 mt-0.5">Click "Clock In" to begin recording shift records.</p>
-                </div>
-              ) : (
-                displayedShifts
-                  .slice()
-                  .reverse()
-                  .map((shift) => (
-                    <div
-                      key={shift.id}
-                      className="bg-slate-900 border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between hover:border-slate-700/60 transition"
-                    >
-                      <div className="flex items-center space-x-3.5">
-                        <div className="w-9 h-9 bg-slate-800 rounded-xl flex items-center justify-center font-bold text-slate-400 text-xs shrink-0">
-                          {shift.staffName.charAt(0)}
-                        </div>
-                        <div>
-                          <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-                            <h4 className="font-bold text-white text-sm leading-tight">{shift.staffName}</h4>
-                            <span className="text-[9px] bg-slate-800 border border-slate-800 text-slate-400 px-1.5 py-0.2 rounded font-mono font-medium">
-                              {shift.role}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-slate-500 mt-1 font-mono">
-                            {new Date(shift.startTime).toLocaleDateString("en-US", { month: "short", day: "numeric" })} •{" "}
-                            {new Date(shift.startTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-                            {shift.endTime ? ` - ${new Date(shift.endTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : shift.status === "Active" ? " (Active)" : " (End time unavailable)"}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <p className="text-xs font-mono font-bold text-emerald-400">
-                          {shift.status === "Completed" && !shift.endTime ? "—" : getShiftDurationString(shift.startTime, shift.endTime)}
-                        </p>
-                        <span
-                          className={`text-[9px] uppercase font-mono font-bold tracking-wider px-1.5 py-0.5 rounded-md mt-1 inline-block ${
-                            shift.status === "Active"
-                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                              : "bg-slate-950 text-slate-500"
-                          }`}
-                        >
-                          {shift.status}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-              )}
-            </div>
-          </div>
+          <DutyLogs
+            shifts={displayedShifts}
+            staff={staffList}
+            tenantId={tenantId}
+            mode={activeSubTab}
+            isOwner={isOwner}
+            canEndTeamShifts={isManagerOrOwner}
+            onEnd={endTeamShift}
+            closing={closing}
+            notice={closeNotice}
+          />
         )}
       </div>
 
       {/* BLIND SHIFT CLOSE MODAL (Problem 6) */}
-      {showBlindModal && (
+      {cashierShift && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-slate-200 space-y-4">
             <div className="flex items-center space-x-3 text-amber-400">
               <ShieldAlert className="w-6 h-6 shrink-0" />
               <div>
-                <h3 className="text-base font-display font-bold text-white">Blind Cash Drop Shift Close</h3>
-                <p className="text-xs text-slate-400 font-medium">Prevent cash theft & shift tampering via blind drawer reconciliation.</p>
+                <h3 className="text-base font-display font-bold text-white">End Shift · {cashierShift.staffName}</h3>
+                <p className="text-xs text-slate-400 font-medium">Count the cash in the drawer to close this cashier shift.</p>
               </div>
             </div>
 
@@ -770,11 +747,11 @@ export default function StaffShifts({
 
                 <div>
                   <label className="block text-[11px] font-bold text-rose-400 mb-1">
-                    Manager / Owner Override 4-Digit PIN*:
+                    Manager / Owner Override PIN (4–6 digits)*:
                   </label>
                   <input
                     type="password"
-                    maxLength={4}
+                    maxLength={6}
                     value={overridePin}
                     onChange={(e) => setOverridePin(e.target.value)}
                     placeholder="****"
@@ -794,7 +771,7 @@ export default function StaffShifts({
             <div className="flex space-x-3 pt-2">
               <button
                 onClick={() => {
-                  setShowBlindModal(false);
+                  setCashierShift(null);
                   setPhysicalCashVal("");
                   setBlindStep("count");
                   setVarianceInfo(null);
@@ -807,6 +784,7 @@ export default function StaffShifts({
               </button>
               <button
                 onClick={handleBlindCloseSubmit}
+                disabled={closing}
                 className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg shadow-amber-500/10"
                 id="shifts-confirm-blind-close-btn"
               >

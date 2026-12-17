@@ -234,7 +234,9 @@ export class OfflineRepository {
       const retained = new Map(items.map(s => [s.id, s]));
       // A poll started before clock-out can return after its confirmation.
       for (const previous of await this.getShifts(tenantId)) {
-        if (previous.status === "Completed" && retained.get(previous.id)?.status === "Active") {
+        const incoming = retained.get(previous.id);
+        if (incoming && ((previous.version || 0) > (incoming.version || 0)
+          || (previous.status === "Completed" && incoming.status === "Active"))) {
           retained.set(previous.id, previous);
         }
       }
@@ -274,7 +276,9 @@ export class OfflineRepository {
           await this.db.outbox.delete([tenantId, q.id] as any);
         }
       }
+      const savedIds = new Set(closed.map(shift => shift.id));
       for (const id of affected) {
+        if (savedIds.has(id)) continue;
         const key = [tenantId, id] as any;
         if ((await this.db.shifts.get(key))?.status === "Active") await this.db.shifts.delete(key);
       }
@@ -285,7 +289,12 @@ export class OfflineRepository {
 
   public async putShift(tenantId: string, shift: any): Promise<void> {
     const enriched = this.enrichRecord(tenantId, shift);
-    await this.db.shifts.put(enriched);
+    await this.db.transaction("rw", this.db.shifts, async () => {
+      const previous = await this.db.shifts.get([tenantId, shift.id] as any);
+      if (previous && ((previous.version || 0) > (shift.version || 0)
+        || (previous.status === "Completed" && shift.status === "Active"))) return;
+      await this.db.shifts.put(enriched);
+    });
   }
 
   // =========================================================================

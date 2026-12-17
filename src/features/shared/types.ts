@@ -77,6 +77,9 @@ export interface Shift {
   role: StaffRole;
   startTime: string;
   endTime?: string;
+  scheduledStartTime?: string | null;
+  scheduledEndTime?: string | null;
+  cashLedgerStartTime?: string;
   status: 'Active' | 'Completed';
   version?: number;
   created_at?: string;

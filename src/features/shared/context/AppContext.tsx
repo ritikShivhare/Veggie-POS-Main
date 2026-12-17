@@ -83,7 +83,7 @@ export interface AppContextType {
   activeShift: Shift | null;
   handleLoginSuccess: (staff: StaffMember, sessionId?: string, loggedInTenant?: any) => void;
   handleLogout: () => void;
-  handleShiftAction: () => void;
+  handleShiftAction: (shiftToClose: Shift | null) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
