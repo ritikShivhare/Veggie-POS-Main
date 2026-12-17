@@ -1,3 +1,4 @@
+import { scheduledDuty, validDutySchedule, type DutySchedule } from "../shared/attendance";
 import {money,isCurrency,sumMoney,percentOf,quantity} from '../shared/decimal';
 import {settlementLedger} from '../server/features/pos/SettlementLedger';
 import {inventoryAccounting} from '../server/features/inventory/InventoryAccounting';
@@ -121,6 +122,9 @@ router.delete("/staff/:id", authMiddleware, requireRole("Owner"), async (req, re
       if (current.role === "Owner") throw Object.assign(new Error("Owner access cannot be removed."), {status:400, code:"OWNER_REQUIRED"});
       const saved = await staffRepo.update(tenantId, {id:current.id, status:"inactive"} as any, current.version, trx);
       const closed = await shiftRepo.closeInactive(tenantId, [saved], trx);
+      for (const session of (await sessionService.getActiveSessions(tenantId)).filter(session => session.userId === current.id)) {
+        await sessionService.revokeSession(tenantId, session.sessionId);
+      }
       Database.getInstance().afterCommit(() => realtimeService.broadcastSyncUpdate(tenantId, "staff"));
       return closed;
     });
@@ -466,7 +470,7 @@ router.delete("/customers/:id", authMiddleware, requireRole("Owner"), async (req
 router.get("/shifts", authMiddleware, async (req, res) => {
   const tenantId = (req as any).tenantId;
   try {
-    const shifts = await shiftRepo.getAll(tenantId) || [];
+    const shifts = await shiftRepo.getDutyLogs(tenantId, await staffRepo.getAll(tenantId) || []);
     const {role, userId} = (req as any).session;
     res.json({success:true, data:publicState({shifts}, role, [], userId).shifts});
   } catch (error: any) {
@@ -479,7 +483,7 @@ router.post("/shifts", authMiddleware, idempotencyMiddleware, async (req, res) =
   try {
     const session=(req as any).session;
     if(req.body.staffId!==session.userId && !["Owner","Manager"].includes(session.role)) return res.status(403).json({success:false,error:"FORBIDDEN"});
-    if(req.body.status!=="Active") return res.status(400).json({success:false,error:"INVALID_SHIFT"});
+    if(typeof req.body.id !== "string" || !req.body.id.trim() || req.body.status!=="Active") return res.status(400).json({success:false,error:"INVALID_SHIFT"});
     finiteAmount(req.body.openingCash ?? 0,"Opening cash");
     if(!isCurrency(req.body.openingCash??0))return res.status(400).json({success:false,error:"INVALID_CASH_AMOUNT"});
     const savedShift = await Database.getInstance().runTransaction(tenantId, async trx => {
@@ -492,9 +496,18 @@ router.post("/shifts", authMiddleware, idempotencyMiddleware, async (req, res) =
       if (active) {
         throw Object.assign(new Error("This staff member already has an active duty shift. Close it before starting another."), {status:409, code:"ACTIVE_SHIFT_EXISTS", shift:active});
       }
-      const superseding = shifts.find(s => s.staffId === member.id && s.endTime && Date.parse(s.endTime) >= Date.parse(req.body.startTime));
+      const now = Date.now();
+      const startTime = new Date(now).toISOString();
+      const recorded = Date.parse(req.body.startTime);
+      const superseding = shifts.find(s => s.staffId === member.id && s.endTime
+        && Number.isFinite(recorded) && Date.parse(s.endTime) > Math.min(recorded, now));
       if (superseding) throw Object.assign(new Error("This clock-in predates a completed shift."), {code:"SHIFT_START_SUPERSEDED", shift:superseding});
-      await shiftRepo.add(tenantId, {...req.body,status:"Active",startTime:new Date().toISOString(),staffName:member.name,role:member.role}, trx);
+      const schedules = await Database.getInstance().getObject<Record<string, DutySchedule>>(tenantId, "duty_schedules");
+      await shiftRepo.add(tenantId, {
+        id: req.body.id, staffId: member.id, staffName: member.name, role: member.role,
+        status: "Active", startTime, openingCash: req.body.openingCash ?? 0,
+        ...scheduledDuty(startTime, schedules?.[member.id]),
+      }, trx);
       Database.getInstance().afterCommit(() => realtimeService.broadcastSyncUpdate(tenantId, "shifts"));
       return shiftRepo.getById(tenantId, req.body.id);
     });
@@ -513,12 +526,87 @@ router.post("/shifts/:id/end", authMiddleware, async (req, res) => {
     const shift = await Database.getInstance().runTransaction(tenantId, async trx => {
       const current = await shiftRepo.getById(tenantId, req.params.id);
       if (!current) throw Object.assign(new Error("Shift not found."), {status:404, code:"SHIFT_NOT_FOUND"});
-      if (current.staffId !== session.userId) throw Object.assign(new Error("Forbidden."), {status:403});
-      if (current.status === "Completed") return current;
-      if (current.role === "Cashier" || session.role === "Cashier") throw Object.assign(new Error("Submit the drawer cash count to end this shift."), {status:400});
-      const closed = await shiftRepo.update(tenantId, {...current, status:"Completed", endTime:new Date().toISOString()}, undefined, trx);
+      if (current.staffId !== session.userId && !["Owner", "Manager"].includes(session.role)) throw Object.assign(new Error("Forbidden."), {status:403});
+      if (current.status === "Completed" && current.endTime) return current;
+      if (current.status !== "Active") throw Object.assign(new Error("Use Edit Duty Log to supply the missing end time."), {status:400});
+      if (current.role === "Cashier" || (current.staffId === session.userId && session.role === "Cashier")) throw Object.assign(new Error("Submit the drawer cash count to end this shift."), {status:400});
+      const closed = await shiftRepo.update(tenantId, {...current, status:"Completed", endTime:current.endTime || new Date(Math.max(Date.now(), Date.parse(current.startTime) || 0)).toISOString()}, undefined, trx);
       Database.getInstance().afterCommit(() => realtimeService.broadcastSyncUpdate(tenantId, "shifts"));
       return closed;
+    });
+    res.json({success:true, shift});
+  } catch (error) { handleApiError(res, error); }
+});
+
+router.get("/duty-schedules", authMiddleware, requireRole("Owner"), async (req, res) => {
+  try {
+    const schedules = await Database.getInstance().getObject<Record<string, DutySchedule>>((req as any).tenantId, "duty_schedules");
+    res.json({success: true, data: schedules || {}});
+  } catch (error) { handleApiError(res, error); }
+});
+
+router.put("/duty-schedules/:staffId", authMiddleware, requireRole("Owner"), async (req, res) => {
+  const {tenantId} = req as any;
+  const {staffId} = req.params;
+  const {schedule} = req.body;
+  if (schedule !== null && !validDutySchedule(schedule)) {
+    return res.status(400).json({success: false, message: "Enter different scheduled start and end times, or clear both."});
+  }
+  const db = Database.getInstance();
+  try {
+    await db.runTransaction(tenantId, async () => {
+      const member = await staffRepo.getById(tenantId, staffId);
+      if (!member || !isActiveStaff(member)) throw Object.assign(new Error("Active staff member not found."), {status:404});
+      const schedules = new Map(Object.entries(await db.getObject<Record<string, DutySchedule>>(tenantId, "duty_schedules") || {}));
+      if (schedule === null) schedules.delete(staffId);
+      else schedules.set(staffId, {start: schedule.start, end: schedule.end});
+      await db.saveObject(tenantId, "duty_schedules", Object.fromEntries(schedules));
+    });
+    res.json({success: true, data: schedule});
+  } catch (error) { handleApiError(res, error); }
+});
+
+router.patch("/shifts/:id/attendance", authMiddleware, requireRole("Owner"), async (req, res) => {
+  const {tenantId, session} = req as any;
+  const {startTime, endTime, scheduledStartTime, scheduledEndTime, version, reason} = req.body;
+  const start = Date.parse(startTime), end = Date.parse(endTime);
+  const plannedStart = Date.parse(scheduledStartTime), plannedEnd = Date.parse(scheduledEndTime);
+  const hasSchedule = scheduledStartTime != null || scheduledEndTime != null;
+  const now = Date.now();
+  if (!Number.isInteger(version) || typeof reason !== "string" || !reason.trim() || reason.length > 500
+    || typeof startTime !== "string" || !Number.isFinite(start) || start > now
+    || (endTime !== null && (typeof endTime !== "string" || !(end >= start && end <= now)))
+    || (hasSchedule && (typeof scheduledStartTime !== "string" || typeof scheduledEndTime !== "string" || !(plannedEnd > plannedStart)))) {
+    return res.status(400).json({success:false, message:"Enter valid duty times, a complete schedule if applicable, and a reason. Actual times cannot be in the future."});
+  }
+  const db = Database.getInstance();
+  try {
+    const shift = await db.runTransaction(tenantId, async trx => {
+      const shifts = await shiftRepo.getAll(tenantId) || [];
+      const current = shifts.find(shift => shift.id === req.params.id);
+      if (!current) throw Object.assign(new Error("Duty log not found."), {status:404});
+      const startChanged = start !== Date.parse(current.startTime);
+      const endChanged = endTime === null ? Boolean(current.endTime) : end !== Date.parse(current.endTime || "");
+      if (!endTime && current.status === "Completed") throw Object.assign(new Error("Enter an end time for a closed duty log."), {status:400});
+      if ((startChanged || endChanged) && shifts.some(other => other.id !== current.id && other.staffId === current.staffId
+        && start < (other.endTime ? Date.parse(other.endTime) : other.status === "Active" ? Infinity : -Infinity)
+        && Date.parse(other.startTime) < (endTime ? end : Infinity))) {
+        throw Object.assign(new Error("These times overlap another duty log for this staff member."), {status:409});
+      }
+      const updated = await shiftRepo.update(tenantId, {
+        ...current, startTime: new Date(start).toISOString(), endTime: endTime ? new Date(end).toISOString() : undefined,
+        status: endTime ? "Completed" : "Active",
+        scheduledStartTime: hasSchedule ? new Date(plannedStart).toISOString() : null,
+        scheduledEndTime: hasSchedule ? new Date(plannedEnd).toISOString() : null,
+        ...(current.role === "Cashier" && startChanged ? {cashLedgerStartTime: current.cashLedgerStartTime || current.startTime} : {}),
+      }, version, trx);
+      await auditLogService.log(tenantId, "DUTY_LOG_CORRECTED", session.userName, reason.trim(), {
+        shiftId: current.id, staffId: current.staffId, editedBy: session.userId,
+        before: {startTime: current.startTime, endTime: current.endTime, scheduledStartTime: current.scheduledStartTime, scheduledEndTime: current.scheduledEndTime},
+        after: {startTime: updated.startTime, endTime: updated.endTime, scheduledStartTime: updated.scheduledStartTime, scheduledEndTime: updated.scheduledEndTime},
+      });
+      db.afterCommit(() => realtimeService.broadcastSyncUpdate(tenantId, "shifts"));
+      return updated;
     });
     res.json({success:true, shift});
   } catch (error) { handleApiError(res, error); }
@@ -900,7 +988,7 @@ router.post("/shifts/:id/close-blind", authMiddleware, rateLimit({windowMs:15*60
     finiteAmount(Number(physicalCashCount),"Physical cash count");
     // Count settlements received during the shift, including older pending orders.
     const payments = await financialTransactionService.getPaymentRepo().getAll(tenantId);
-    const shiftStartTime = new Date(activeShift.startTime).getTime();
+    const shiftStartTime = Date.parse(activeShift.cashLedgerStartTime || activeShift.startTime);
     const ledger=await settlementLedger(tenantId);
     const shiftCashPayments = payments.filter((p) => {
       const settlementTime = new Date(p.created_at).getTime();
