@@ -37,24 +37,37 @@ describe('Deployment audit: offline invariants', () => {
     expect((await repo.getAllOutbox('tenant-a')).map(q => q.entityId)).toEqual(['other']);
     expect((await repo.getShifts('tenant-a')).map(s => [s.id,s.status])).toEqual([['actual','Completed'],['other','Active']]);
   });
-  it('ends the canonical shift when a device still shows its duplicate offline clock-in', async () => {
+  it.each([false, true])('ends the canonical shift behind a duplicate offline clock-in (cash count: %s)', async requiresCash => {
+    const operation = requiresCash ? 'close-blind' : 'end';
     const tenant = 'duty-' + crypto.randomUUID();
-    const pending: Shift = {id:'local',staffId:'waiter',staffName:'Waiter',role:'Waiter',status:'Active',startTime:'2026-01-01T10:15:00Z'};
+    const pending: Shift = {id:'local',staffId:'staff',staffName:'Staff',role:requiresCash ? 'Cashier' : 'Waiter',status:'Active',startTime:'2026-01-01T10:15:00Z'};
     const canonical: Shift = {...pending,id:'canonical',startTime:'2026-01-01T10:00:00Z',version:1};
     const closed: Shift = {...canonical,status:'Completed',endTime:'2026-01-01T18:00:00Z',version:2};
     await offlineRepository.recordShiftOffline(tenant, pending);
     const requests: string[] = [];
     vi.stubGlobal('window', {dispatchEvent:vi.fn()});
     try {
-      vi.spyOn(ApiClient, 'authenticatedFetch').mockImplementation(async path => {
+      vi.spyOn(ApiClient, 'authenticatedFetch').mockImplementation(async (input, request) => {
+        const path = String(input);
         requests.push(path);
-        if (path === '/api/shifts/local/end') return Response.json({error:'NOT_FOUND'}, {status:404});
+        if (path === `/api/shifts/local/${operation}`) return Response.json({error:'NOT_FOUND'}, {status:404});
         if (path === '/api/shifts') return Response.json({success:true,data:[canonical]});
-        if (path === '/api/shifts/canonical/end') return Response.json({success:true,shift:closed});
+        if (path === `/api/shifts/canonical/${operation}`) {
+          if (requiresCash && !JSON.parse(String(request?.body)).managerPin) return Response.json({requireManagerOverride:true});
+          return Response.json({success:true,shift:closed});
+        }
         throw new Error(`Unexpected request ${path}`);
       });
-      expect(await closeDutyShift(tenant, pending)).toMatchObject({shift:closed});
-      expect(requests).toEqual(['/api/shifts/local/end','/api/shifts','/api/shifts/canonical/end']);
+      const initial = await closeDutyShift(tenant, pending, requiresCash ? {physicalCashCount:500} : undefined);
+      const expected = [`/api/shifts/local/${operation}`,'/api/shifts',`/api/shifts/canonical/${operation}`];
+      if (requiresCash) {
+        expect(initial).toMatchObject({requireManagerOverride:true,shiftId:canonical.id});
+        expect(await closeDutyShift(tenant, {...pending,id:initial.shiftId}, {physicalCashCount:500,managerPin:'45678'})).toMatchObject({shift:closed});
+        expected.push(`/api/shifts/canonical/${operation}`);
+      } else {
+        expect(initial).toMatchObject({shift:closed});
+      }
+      expect(requests).toEqual(expected);
       expect(await offlineRepository.getAllOutbox(tenant)).toHaveLength(0);
       expect(await offlineRepository.getShifts(tenant)).toMatchObject([closed]);
     } finally {
