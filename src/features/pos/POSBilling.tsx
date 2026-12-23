@@ -91,8 +91,10 @@ export default function POSBilling({
   const [tableNo, setTableNo] = useState("T-01");
   const [customerName, setCustomerName] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
-  const candidates=matchingBills(orders,orderType,tableNo,selectedCustomerId);
-  const appendTarget=orders.find(o=>o.id===orderChoice && openBill(o));
+  const [paymentSync, setPaymentSync] = useState<Record<string, "pending" | "attention">>({});
+  const [cashTimes,setCashTimes]=useState<Record<string,string>>({});
+  const candidates=matchingBills(orders.filter(o=>!paymentSync[o.id]),orderType,tableNo,selectedCustomerId);
+  const appendTarget=orders.find(o=>o.id===orderChoice && !paymentSync[o.id] && openBill(o));
   const chooseBill=(order:Order)=>{setOrderType(order.type);setTableNo(order.tableNo || '');setSelectedCustomerId(order.customerId || '');setCustomerName(order.customerName || '');setOrderChoice(order.id);setBillingTab('catalog');};
   const changeIdentity=()=>setOrderChoice('');
   const [itemNotes, setItemNotes] = useState<{ [key: string]: string }>({});
@@ -108,7 +110,20 @@ export default function POSBilling({
   const [upiCopied, setUpiCopied] = useState(false);
 
   // Printing & Floor Map Modals
-  const [receiptModalOrder, setReceiptModalOrder] = useState<Order | null>(null);
+  const [receiptModalOrder, setReceiptModalOrder] = useState<(Order & {pendingCash?:boolean}) | null>(null);
+  const autoPrint=useRef(false);
+  function showCashSlip(order:Order) {
+    setPaymentSync(prev=>({...prev,[order.id]:'pending'}));
+    setCashTimes(prev=>({...prev,[order.id]:order.date}));
+    autoPrint.current=true;
+    setReceiptModalOrder({...order,pendingCash:true});
+  }
+  useEffect(()=>{
+    if(receiptModalOrder && autoPrint.current) {
+      autoPrint.current=false;
+      printReceipt('#pos-receipt-print-body');
+    }
+  },[receiptModalOrder]);
   const [awaitingReceiptOrderId, setAwaitingReceiptOrderId] = useState<string | null>(null);
   const [receiptPaperSize, setReceiptPaperSize] = useState(getReceiptPaperSize);
   useEffect(() => {
@@ -124,7 +139,6 @@ export default function POSBilling({
   const [showFloorMap, setShowFloorMap] = useState<boolean>(false);
   const [billsFilter, setBillsFilter] = useState<"unpaid" | "settled" | "all">("unpaid");
   const billsInView=registerBills(orders,billsFilter);
-  const [paymentSync, setPaymentSync] = useState<Record<string, "pending" | "attention">>({});
   useEffect(() => {
     const tenantId = activeTenant?.tenantId;
     if (!tenantId) { setPaymentSync({}); return; }
@@ -132,18 +146,27 @@ export default function POSBilling({
     const refresh = async () => {
       try {
         const rows = await offlineRepository.getAllOutbox(tenantId);
+        const cash:Record<string,string>={};
         const result: Record<string, "pending" | "attention"> = {};
         for (const item of rows.sort((a,b) => (a.clientTimestamp || 0) - (b.clientTimestamp || 0))) {
           if (item.entityType !== "payment" || ["SYNCED","completed"].includes(item.status)) continue;
+          if(item.payload?.paymentMethod==="Cash") cash[item.entityId]=item.createdAt;
           result[item.entityId] = ["validation_error","conflict","auth_error"].includes(item.status) ? "attention" : "pending";
         }
-        if (mounted) setPaymentSync(result);
+        if (mounted) {setPaymentSync(result);setCashTimes(cash);}
       } catch (error) { console.warn("Unable to inspect payment sync state", error); }
     };
     void refresh();
     const timer = window.setInterval(refresh, 2000);
     return () => { mounted = false; window.clearInterval(timer); };
   }, [activeTenant?.tenantId]);
+
+  // Upgrade an open cash preview after acknowledgement, without printing twice.
+  useEffect(()=>{
+    if(!receiptModalOrder?.pendingCash || paymentSync[receiptModalOrder.id]) return;
+    const paid=orders.find(o=>o.id===receiptModalOrder.id);
+    if(paid?.status==='Completed' && paid.paidAt && paid.paymentMethod==='Cash') setReceiptModalOrder(paid);
+  },[orders,paymentSync,receiptModalOrder]);
 
   // Only open a paid receipt for a settlement initiated on this screen,
   // after the canonical server-confirmed order reaches React and the
@@ -544,7 +567,8 @@ export default function POSBilling({
 
     // Remember this checkout only. A confirmed canonical payment will open
     // its receipt; a rejected/unconfirmed payment never prints as Paid.
-    setAwaitingReceiptOrderId(billingOrder.id);
+    if(selectedPayment==='Cash') showCashSlip({...billingOrder,date:paidTimestamp});
+    else setAwaitingReceiptOrderId(billingOrder.id);
     setBillingOrder(null);
     setShowPaymentModal(false);
     setReceivedAmount("");
@@ -964,7 +988,7 @@ export default function POSBilling({
                               </span>
                             </div>
 
-                            {!isPaid && openBill(order) && <button type="button" onClick={()=>chooseBill(order)} className="mb-2 min-h-11 w-full rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-800">Add Items</button>}
+                            {!isPaid && !syncState && openBill(order) && <button type="button" onClick={()=>chooseBill(order)} className="mb-2 min-h-11 w-full rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-800">Add Items</button>}
                             <div className="flex flex-wrap gap-2">
                               {/* Print KOT Slip Button */}
                               <button
@@ -1018,6 +1042,10 @@ export default function POSBilling({
                                 >
                                   <Printer className="w-3.5 h-3.5" />
                                   <span>Print Thermal Receipt</span>
+                                </button>
+                              ) : syncState==='pending' && cashTimes[order.id] ? (
+                                <button type="button" onClick={()=>setReceiptModalOrder({...order,date:cashTimes[order.id],pendingCash:true})}>
+                                  Reprint Cash Receipt · Sync Pending
                                 </button>
                               ) : (
                                 <span role="status" className="text-xs font-semibold text-amber-700">
@@ -1355,7 +1383,8 @@ export default function POSBilling({
         order={orders.find(o=>o.id===billingOrder.id) || billingOrder} settings={settings} customers={customers}
         tenantId={activeTenant?.tenantId || ''} tenantVpa={activeTenant?.vpa} tenantName={activeTenant?.name}
         onClose={()=>{setShowPaymentModal(false);setBillingOrder(null);}}
-        onPaid={paid=>{setReceiptModalOrder(paid);setShowPaymentModal(false);setBillingOrder(null);}}/>}
+        onCashSaved={showCashSlip}
+        onPaid={paid=>{autoPrint.current=paid.paymentMethod==="Cash";setReceiptModalOrder(paid);setShowPaymentModal(false);setBillingOrder(null);}}/>}
       {/* PAYMENT SELECTION POPUP MODAL */}
       {showPaymentModal && !billingOrder?.running && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
@@ -1747,13 +1776,13 @@ export default function POSBilling({
                     </p>
                   )}
                   <p className="text-[10px] font-bold mt-1 uppercase">
-                    {(settings.gstin || activeTenant?.gstin) ? "*** TAX INVOICE ***" : "*** RETAIL CASH INVOICE ***"}
+                    {receiptModalOrder.pendingCash ? "*** PROVISIONAL CASH RECEIPT ***" : (settings.gstin || activeTenant?.gstin) ? "*** TAX INVOICE ***" : "*** RETAIL CASH INVOICE ***"}
                   </p>
                 </div>
 
                 <div className="py-2 border-b border-dashed border-slate-400 space-y-0.5 text-[10px]">
                   <div className="flex justify-between">
-                    <span>Invoice #: REC-{displayOrderNumber(receiptModalOrder.orderNumber)}</span>
+                    <span>{receiptModalOrder.pendingCash ? "Order #" : "Invoice #: REC-"}{displayOrderNumber(receiptModalOrder.orderNumber)}</span>
                     <span>{receiptModalOrder.type}</span>
                   </div>
                   <div className="flex justify-between">
@@ -1799,10 +1828,10 @@ export default function POSBilling({
                 {/* Payment Status Info */}
                 <div className="py-2 border-b border-dashed border-slate-400 text-center text-[10px] space-y-0.5">
                   <p className="font-bold uppercase tracking-wider text-emerald-800">
-                    PAID VIA {receiptModalOrder.paymentMethod || "CASH / UPI"}
+                    {receiptModalOrder.pendingCash ? "Cash Received – Sync Pending" : "PAID VIA "+(receiptModalOrder.paymentMethod || "CASH / UPI")}
                   </p>
                   <p className="text-[9px] text-slate-500 font-mono">
-                    Settled: {new Date(receiptModalOrder.paidAt || Date.now()).toLocaleTimeString()}
+                    {receiptModalOrder.pendingCash ? "Collected" : "Settled"}: {new Date(receiptModalOrder.paidAt || receiptModalOrder.date).toLocaleTimeString()}
                   </p>
                 </div>
 

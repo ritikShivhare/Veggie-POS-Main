@@ -61,14 +61,14 @@ export interface SyncEngineOptions {
 export class OfflineSyncEngine {
   private static isRunning: boolean = false;
   private static syncInterval: any = null;
-  private static activeTenantId: string = "veg-main-001";
+  private static activeTenantId: string = "";
   private static repository: OfflineRepository = offlineRepository;
 
   /**
    * Initializes network and WebSocket listeners to trigger the engine when online.
    */
   public static init(): void {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || this.syncInterval) return;
 
     window.addEventListener("online", () => {
       console.log("[OfflineSyncEngine] Connectivity restored: Starting sync engine run.");

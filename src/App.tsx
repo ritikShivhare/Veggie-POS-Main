@@ -594,7 +594,7 @@ function AppContent() {
                 <p className="text-sm font-medium text-slate-400 font-mono">Loading Kitchen Display System...</p>
               </div>
             }>
-              <KitchenKDS key={activeTenant.tenantId+':'+currentStaff.id}
+              <KitchenKDS tenantId={activeTenant.tenantId} key={activeTenant.tenantId+':'+currentStaff.id}
                 orders={orders}
                 onUpdateOrderStatus={handleUpdateOrderStatus}
                 kdsSoundAlerts={settings.kdsSoundAlerts}
