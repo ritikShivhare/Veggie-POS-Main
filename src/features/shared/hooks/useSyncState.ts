@@ -3,7 +3,7 @@ import {money,decimalMultiply,sumMoney} from '../../../../shared/decimal';
 import { useState, useEffect, useRef, useMemo } from "react";
 import { MenuItem, Ingredient, Recipe, Purchase, StaffMember, Shift, Order, InventorySettings, Customer } from "../types";
 import { ApiClient, SyncResponse } from "../services/api";
-import { offlineRepository, OutboxProcessor, OfflineSyncEngine } from "../services/offline";
+import { offlineRepository, OutboxProcessor } from "../services/offline";
 
 interface UseSyncStateProps {
   activeTenantId: string;
@@ -175,13 +175,11 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   // Initial Sync load & Background Sync Polling
   useEffect(() => {
     if (!currentStaff || !currentSessionId) {
-      OfflineSyncEngine.setActiveTenant("");
       setIsTenantDataReady(false);
       setIsInitialSyncLoading(false);
       return;
     }
     let active = true;
-    OfflineSyncEngine.setActiveTenant(activeTenantId);
     offlineRepository.resumeAuthOperations(activeTenantId).then(()=>OutboxProcessor.triggerDrain(activeTenantId)).catch(console.warn);
     isLoadedRef.current = false;
     setIsTenantDataReady(false);
