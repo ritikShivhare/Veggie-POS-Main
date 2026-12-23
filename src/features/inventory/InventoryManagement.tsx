@@ -1,3 +1,4 @@
+import DishImage from "../../components/DishImage";
 import {decimalMultiply,decimalDivide,money,quantity} from '../../../shared/decimal';
 import React, { useState, useMemo } from "react";
 import { Ingredient, MenuItem, Recipe, RecipeIngredient, Purchase, InventorySettings, StaffMember } from "../shared/types";
@@ -684,7 +685,6 @@ export default function InventoryManagement({
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 mt-2">
               {menuItems.map((item) => {
                 const recipe = recipes.find((r) => r.menuItemId === item.id);
-                const hasCustomUrl = item.imageUrl && (item.imageUrl.startsWith("http://") || item.imageUrl.startsWith("https://") || item.imageUrl.startsWith("/"));
 
                 return (
                   <div
@@ -696,16 +696,7 @@ export default function InventoryManagement({
                       {/* Image representation */}
                       <div className="flex items-center justify-between mb-3">
                         <div className="w-12 h-12 bg-slate-800 rounded-xl flex items-center justify-center text-2xl overflow-hidden shrink-0 border border-slate-700/50">
-                          {hasCustomUrl ? (
-                            <img
-                              src={item.imageUrl}
-                              alt={item.name}
-                              className="w-full h-full object-cover"
-                              referrerPolicy="no-referrer"
-                            />
-                          ) : (
-                            <span>{item.imageUrl || "🍲"}</span>
-                          )}
+                          <DishImage value={item.imageUrl} name={item.name} />
                         </div>
                         {item.isVegetarian && (
                           <div className="border border-emerald-500/50 p-0.5 rounded bg-emerald-500/10">
@@ -838,7 +829,9 @@ export default function InventoryManagement({
                     <div>
                       <div className="flex justify-between items-start mb-2">
                         <div className="flex items-center space-x-2">
-                          <span className="text-2xl">{item.imageUrl}</span>
+                          <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-800 text-2xl">
+                            <DishImage value={item.imageUrl} name={item.name} />
+                          </div>
                           <div>
                             <h3 className="font-bold text-white text-sm">{item.name}</h3>
                             <div className="flex items-center gap-2 mt-0.5">
@@ -1533,15 +1526,21 @@ export default function InventoryManagement({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-slate-400 font-medium">Dish Emoji or Image URL *</label>
-                  <input
-                    type="text"
-                    placeholder="e.g., 🍛 or https://example.com/dish.jpg"
-                    value={newMenuItem.imageUrl}
-                    onChange={(e) => setNewMenuItem({ ...newMenuItem, imageUrl: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
-                    id="menu-item-image-input"
-                  />
+                  <label htmlFor="menu-item-image-input" className="text-slate-400 font-medium">Dish Emoji or Image URL *</label>
+                  <div className="flex items-center gap-2">
+                    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-800 text-2xl">
+                      <DishImage value={newMenuItem.imageUrl} name={newMenuItem.name || "Dish preview"} />
+                    </div>
+                    <input
+                      type="text"
+                      onFocus={event => event.currentTarget.select()}
+                      placeholder="e.g., 🍛 or https://example.com/dish.jpg"
+                      value={newMenuItem.imageUrl}
+                      onChange={(e) => setNewMenuItem({ ...newMenuItem, imageUrl: e.target.value })}
+                      className="min-w-0 w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                      id="menu-item-image-input"
+                    />
+                  </div>
                 </div>
               </div>
 

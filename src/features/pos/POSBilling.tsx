@@ -1,3 +1,4 @@
+import DishImage from "../../components/DishImage";
 import {registerBills} from '../../../shared/reporting';
 import {decimalMultiply,percentOf,sumMoney} from '../../../shared/decimal';
 import {runningTotals} from '../../../shared/runningOrder';
@@ -739,16 +740,7 @@ export default function POSBilling({
                       {/* Visual food emoji badge or image & vegetarian dot */}
                       <div className="flex items-center justify-between mb-3">
                         <div className="w-12 h-12 bg-slate-100/80 rounded-xl flex items-center justify-center text-3xl overflow-hidden shrink-0 border border-slate-200/60">
-                          {item.imageUrl && (item.imageUrl.startsWith("http://") || item.imageUrl.startsWith("https://") || item.imageUrl.startsWith("/")) ? (
-                            <img
-                              src={item.imageUrl}
-                              alt={item.name}
-                              className="w-full h-full object-cover"
-                              referrerPolicy="no-referrer"
-                            />
-                          ) : (
-                            <span className="filter drop-shadow">{item.imageUrl || "🍲"}</span>
-                          )}
+                          <DishImage value={item.imageUrl} name={item.name} />
                         </div>
                         {/* Vegetarian green box with green dot */}
                         {item.isVegetarian && (

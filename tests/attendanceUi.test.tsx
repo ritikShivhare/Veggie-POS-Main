@@ -39,6 +39,7 @@ it("shows removed staff in history, exposes the correct team actions, and includ
     await act(async () => edit.click());
     expect(container.querySelector('[role="dialog"]')?.textContent).toContain("Edit Duty Log · Neha");
     await act(async () => root.render(<DutyLogs {...props} mode="summary" />));
+    expect(container.querySelector("tbody tr:first-child th")?.textContent).toBe("Ravi");
     const former = [...container.querySelectorAll("tbody tr")].find(row => row.textContent?.includes("Neha"));
     expect([...former!.querySelectorAll("td")].map(cell => cell.textContent)).toEqual(["1","9h 0m","1h 0m","0"]);
   } finally {

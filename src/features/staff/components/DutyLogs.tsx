@@ -195,9 +195,13 @@ export default function DutyLogs({shifts, staff, tenantId, mode, isOwner, canEnd
   const [month, setMonth] = useState(dutyInputValue(Date.now()).slice(0, 7));
   const [filter, setFilter] = useState<"all" | "active">("all");
   const [editing, setEditing] = useState<Shift | null>(null);
-  const roster = staff.filter(isActiveStaff);
-  const activeIds = new Set(roster.map(member => member.id));
-  const rows = useMemo(() => mode === "summary" ? monthlyAttendance(shifts, staff.filter(isActiveStaff), month) : [], [shifts, staff, month, mode]);
+  const roster = useMemo(() => staff.filter(isActiveStaff), [staff]);
+  const activeIds = useMemo(() => new Set(roster.map(member => member.id)), [roster]);
+  const rows = useMemo(() => {
+    if (mode !== "summary") return [];
+    return monthlyAttendance(shifts, roster, month)
+      .sort((a, b) => Number(activeIds.has(b.id)) - Number(activeIds.has(a.id)));
+  }, [shifts, roster, month, mode, activeIds]);
 
   if (mode === "summary") return (
     <section className="flex-1 space-y-4 overflow-y-auto rounded-2xl bg-slate-900/40 p-4">
