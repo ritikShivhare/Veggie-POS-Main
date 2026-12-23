@@ -45,3 +45,35 @@ it('does not persist a Manager PIN in any new add-on or zero-discount payment pa
  await repo.recordPaymentOffline('a',order.id,{status:'Completed',paymentMethod:'Cash'});
  expect(JSON.stringify(await repo.getAllOutbox('a'))).not.toMatch(/managerPin|password/);
 });
+it('keeps separate KOT versions across stale snapshots and prices the queued add-on before payment',async()=>{
+ await repo.recordAddonOffline('a',order.id,'extra',[item],1);
+ const first=await repo.recordKitchen('a',order.id,'extra','Preparing',1);
+ await repo.recordKitchen('a',order.id,'extra','Ready',2);
+ await repo.saveOrders('a',[order]);
+ const current:any=(await repo.getOrders('a'))[0];
+ expect(current.running.batches.map((b:any)=>b.status)).toEqual(['Pending','Ready']);
+ expect(first.endpoint).toBe('/api/orders/order/kot/extra/status');
+ await expect(repo.recordPaymentOffline('a',order.id,{paymentMethod:'Cash',status:'Completed',expectedTotal:105,cashReceived:300})).rejects.toThrow(/Bill changed/);
+ const payment=await repo.recordPaymentOffline('a',order.id,{paymentMethod:'Cash',status:'Completed',expectedTotal:210,cashReceived:300});
+ expect(payment.payload).toMatchObject({expectedVersion:2,amount:210,cashReceived:300});
+ await expect(repo.recordAddonOffline('a',order.id,'late',[item],2)).rejects.toThrow(/already recorded/);
+});
+it('serializes simultaneous payment attempts and refuses a second payment after confirmation',async()=>{
+ const pay=()=>repo.recordPaymentOffline('a',order.id,{paymentMethod:'Cash',status:'Completed',cashReceived:105});
+ const attempts=await Promise.allSettled([pay(),pay()]);
+ expect(attempts.filter(a=>a.status==='fulfilled')).toHaveLength(1);
+ const [command]=await repo.getAllOutbox('a');
+ await repo.updateEntityWithCanonical('a','payment',order.id,{...order,paidAt:new Date().toISOString(),status:'Completed',paymentMethod:'Cash'});
+ await repo.updateOutboxStatus(command.id,'SYNCED');
+ await expect(pay()).rejects.toThrow(/closed/);
+});
+it('queues legacy service at the version after both kitchen transitions and never marks it paid',async()=>{
+ await repo.putOrder('a',{...order,running:undefined});
+ await repo.recordKitchen('a',order.id,undefined,'Preparing',1);
+ await repo.recordKitchen('a',order.id,undefined,'Ready',2);
+ const served=await repo.recordKitchen('a',order.id,undefined,'Served',3);
+ expect(served).toMatchObject({method:'POST',endpoint:'/api/orders/order/serve',payload:{version:3}});
+ const bill:any=(await repo.getOrders('a'))[0];
+ expect(bill.servedAt).toBeTruthy();
+ expect(bill.paidAt).toBeUndefined();
+});

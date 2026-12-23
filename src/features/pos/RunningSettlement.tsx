@@ -10,7 +10,7 @@ import {isCurrency,decimalMultiply,sumMoney} from '../../../shared/decimal';
 import {Banknote,CheckCircle2,Crown} from 'lucide-react';
 import QRCode from 'qrcode';
 
-export function RunningSettlement({order,settings,customers,tenantId,tenantVpa,tenantName,onClose,onPaid}:{order:Order;settings:InventorySettings;customers:{id:string;loyaltyPoints:number}[];tenantId:string;tenantVpa?:string;tenantName?:string;onClose:()=>void;onPaid:(order:Order)=>void}) {
+export function RunningSettlement({order,settings,customers,tenantId,tenantVpa,tenantName,onClose,onPaid,onCashSaved}:{order:Order;settings:InventorySettings;customers:{id:string;loyaltyPoints:number}[];tenantId:string;tenantVpa?:string;tenantName?:string;onClose:()=>void;onPaid:(order:Order)=>void;onCashSaved?:(order:Order)=>void}) {
  const [discountType,setDiscountType]=useState<'amount'|'percent'>('amount');
  const [preset,setPreset]=useState('0'),[custom,setCustom]=useState(''),[reason,setReason]=useState(''),[pin,setPin]=useState(''),[redeem,setRedeem]=useState(false);
  const [method,setMethod]=useState<'Cash'|'UPI'>('Cash'),[cash,setCash]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[qr,setQr]=useState('');
@@ -38,11 +38,19 @@ export function RunningSettlement({order,settings,customers,tenantId,tenantVpa,t
   sending.current=true;setBusy(true);
   try {
    const pending=(await offlineRepository.getAllOutbox(tenantId)).filter(q=>q.entityId===order.id&&!['SYNCED','completed'].includes(q.status));
-   if(pending.some(q=>q.endpoint.endsWith('/add-items'))){throw new Error('New KOT items are still syncing. Settle after the bill is confirmed.');}
-   if(!navigator.onLine){
+   if(pending.some(q=>q.entityType==='payment')) throw new Error('Payment already recorded. Check sync before collecting again.');
+   if(!navigator.onLine || (method==='Cash' && !discount.value && !redeem)){
     if(discount.value>0||redeem)throw new Error('Discount approval and loyalty redemption need an online connection.');
-    await offlineRepository.recordPaymentOffline(tenantId,order.id,{status:'Completed',paymentMethod:method,cashReceived:method==='Cash'?Number(cash):undefined});
-    void OutboxProcessor.triggerDrain(tenantId);onClose();return;
+    if(pending.some(q=>['conflict','validation_error','auth_error'].includes(q.status)))
+      throw new Error('Resolve the sync error before taking payment.');
+    const saved=await offlineRepository.recordPaymentOffline(tenantId,order.id,{
+      status:'Completed',paymentMethod:method,cashReceived:method==='Cash'?Number(cash):undefined,
+      expectedTotal:totals.total
+    });
+    if(method==='Cash') onCashSaved?.({...order,date:saved.createdAt});
+    onClose();
+    void OutboxProcessor.triggerDrain(tenantId);
+    return;
    }
    if(pending.length)throw new Error('This bill is still syncing. Please wait before collecting payment.');
    const body={expectedVersion:order.running?.billVersion ?? order.version ?? 1,discountType,discountValue:discount.value,customDiscount:preset==='custom',discountReason:reason,redeemPoints:redeem,managerPin:pin || undefined,paymentMethod:method,cashReceived:method==='Cash'?Number(cash):undefined,amount:totals.total};

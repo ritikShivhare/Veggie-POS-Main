@@ -3,7 +3,7 @@ import {money,decimalMultiply,sumMoney} from '../../../../shared/decimal';
 import { useState, useEffect, useRef, useMemo } from "react";
 import { MenuItem, Ingredient, Recipe, Purchase, StaffMember, Shift, Order, InventorySettings, Customer } from "../types";
 import { ApiClient, SyncResponse } from "../services/api";
-import { offlineRepository, OutboxProcessor } from "../services/offline";
+import { offlineRepository, OutboxProcessor, OfflineSyncEngine } from "../services/offline";
 
 interface UseSyncStateProps {
   activeTenantId: string;
@@ -175,11 +175,13 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   // Initial Sync load & Background Sync Polling
   useEffect(() => {
     if (!currentStaff || !currentSessionId) {
+      OfflineSyncEngine.setActiveTenant("");
       setIsTenantDataReady(false);
       setIsInitialSyncLoading(false);
       return;
     }
     let active = true;
+    OfflineSyncEngine.setActiveTenant(activeTenantId);
     offlineRepository.resumeAuthOperations(activeTenantId).then(()=>OutboxProcessor.triggerDrain(activeTenantId)).catch(console.warn);
     isLoadedRef.current = false;
     setIsTenantDataReady(false);
@@ -483,7 +485,11 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   useEffect(()=>{
     let active = true;
     const onSync=(e:any)=>{if(e.detail?.tenantId!==activeTenantId) return;if(e.detail.entityType==="shift") offlineRepository.getShifts(activeTenantId).then(rows=>{if(active)setShifts(rows as Shift[]);});offlineRepository.getOrders(activeTenantId).then(rows=>{if(active)setOrders(rows as Order[]);});offlineRepository.getCustomers(activeTenantId).then(rows=>{if(active)setCustomers(rows as Customer[]);});};
-    const onError=(e:any)=>{if(e.detail?.item?.tenantId===activeTenantId) setToastMessage({type:"error",text:`Sync needs attention: ${e.detail.errorMsg}`});};
+    const onError=(e:any)=>{
+      if(e.detail?.item?.tenantId!==activeTenantId) return;
+      if(e.detail.item.entityType==='order') onSync({detail:e.detail.item});
+      setToastMessage({type:"error",text:`Sync needs attention: ${e.detail.errorMsg}`});
+    };
     const onBlocked=(e:any)=>{if(e.detail?.tenantId===activeTenantId) setToastMessage({type:"error",text:`Order ${e.detail.entityId} is waiting for a rejected earlier operation. Review sync errors before retrying.`});};
     window.addEventListener("veggiepos_realtime_event",onSync);
     window.addEventListener("veggiepos_sync_blocked",onBlocked);

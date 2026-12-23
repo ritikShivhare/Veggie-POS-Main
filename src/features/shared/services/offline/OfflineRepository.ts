@@ -1,4 +1,4 @@
-import {projectAddon} from '../../../../../shared/runningOrder';
+import {batchProgress,projectAddon} from '../../../../../shared/runningOrder';
 /**
  * Veggie POS - Tenant-Scoped Offline Repository
  * 
@@ -140,8 +140,44 @@ export class OfflineRepository {
   // =========================================================================
   public async getOrders(tenantId: string): Promise<OfflineOrder[]> {
     const [orders,commands]=await Promise.all([this.db.orders.where("tenantId").equals(tenantId).toArray(),this.getAllOutbox(tenantId)]);
-    const addons=commands.filter(q=>q.endpoint.endsWith('/add-items') && !['SYNCED','completed'].includes(q.status)).sort((a,b)=>a.clientTimestamp-b.clientTimestamp);
-    return orders.map(order=>addons.filter(q=>q.entityId===order.id).reduce((current,q)=>projectAddon(current as any,{...q.payload,createdAt:q.createdAt}),order as any));
+    const pending=commands.filter(q=>q.entityType==='order' && !['SYNCED','completed'].includes(q.status))
+      .sort((a,b)=>a.clientTimestamp-b.clientTimestamp);
+    // Replay outstanding commands over the last server snapshot. Acknowledging
+    // Preparing must never undo a later Ready or Served on this terminal.
+    return orders.map(order=>pending.filter(q=>q.entityId===order.id).reduce((current:any,q)=>{
+      if(q.endpoint.endsWith('/add-items')) return projectAddon(current,{...q.payload,createdAt:q.createdAt});
+      if(['conflict','validation_error'].includes(q.status)) return current;
+      if(q.operationType==='SERVE') return {...current,servedAt:q.createdAt};
+      if(q.operationType==='KITCHEN') return {...current,status:q.payload.status,version:q.payload.version+1};
+      if(q.operationType!=='KOT_STATUS' || !current.running) return current;
+      const batches=current.running.batches.map((b:any)=>
+        q.endpoint.endsWith('/kot/'+encodeURIComponent(b.id)+'/status') && b.version===q.payload.version
+          ? {...b,status:q.payload.status,version:b.version+1} : b);
+      return {...current,running:{...current.running,batches},status:current.paidAt?'Completed':batchProgress(batches)};
+    },order));
+  }
+
+  public async recordKitchen(tenantId:string,id:string,batchId:string|undefined,status:'Preparing'|'Ready'|'Served',version:number) {
+    return this.db.transaction('rw',[this.db.orders,this.db.outbox],async()=>{
+      const bill:any=(await this.getOrders(tenantId)).find(o=>o.id===id);
+      const ticket=batchId ? bill?.running?.batches.find((b:any)=>b.id===batchId) : bill;
+      const prior={Preparing:'Pending',Ready:'Preparing',Served:'Ready'}[status];
+      if(!ticket || bill.status==='Cancelled' || ticket.servedAt || ticket.status!==prior ||
+        (ticket.version || 1)!==version || Boolean(batchId)!==Boolean(bill.running))
+        throw new Error('Ticket changed or unavailable. Check the kitchen list before retrying.');
+      const path='/api/orders/'+encodeURIComponent(id);
+      const serve=status==='Served';
+      return this.enqueueOutbox(tenantId,{
+        entityType:'order',entityId:id,operationType:batchId?'KOT_STATUS':serve?'SERVE':'KITCHEN',
+        endpoint:batchId?path+'/kot/'+encodeURIComponent(batchId)+'/status':serve?path+'/serve':path,
+        method:batchId || serve?'POST':'PUT',payload:serve && !batchId?{version}:{status,version}
+      });
+    });
+  }
+
+  private async assertUnpaid(tenantId:string,id:string) {
+    const pending=(await this.getAllOutbox(tenantId)).some(q=>q.entityId===id && q.entityType==='payment' && !['SYNCED','completed'].includes(q.status));
+    if(pending) throw new Error('Payment already recorded. Check sync before collecting again.');
   }
 
   public async getOrderItems(tenantId: string, orderId?: string): Promise<OfflineOrderItem[]> {
@@ -561,6 +597,7 @@ export class OfflineRepository {
           if (existing) {
             await this.db.orders.update([tenantId,entityId] as any, {
               ...existing,
+              ...canonicalData,
               status: canonicalData.status || existing.status,
               paymentMethod: canonicalData.paymentMethod || existing.paymentMethod,
               paidAt: canonicalData.paidAt || existing.paidAt,
@@ -759,6 +796,7 @@ export class OfflineRepository {
 
   public async recordAddonOffline(tenantId:string,orderId:string,operationId:string,items:any[],expectedVersion:number):Promise<OfflineOutboxItem> {
     return this.db.transaction('rw',[this.db.orders,this.db.outbox],async()=>{
+      await this.assertUnpaid(tenantId,orderId);
       const existing=await this.db.orders.get([tenantId,orderId] as any);
       if(!existing || existing.paidAt || ['Completed','Cancelled'].includes(existing.status))throw new Error('Choose an unpaid running bill.');
       return this.enqueueOutbox(tenantId,{entityType:'order',entityId:orderId,operationType:'APPEND',payload:{operationId,items,expectedVersion},endpoint:`/api/orders/${encodeURIComponent(orderId)}/add-items`,method:'POST',idempotencyKey:`ik_addon_${operationId}`});
@@ -773,14 +811,24 @@ export class OfflineRepository {
   public async recordPaymentOffline(
     tenantId: string,
     orderId: string,
-    updateData: { status: string; paymentMethod?: string; paidAt?: string;cashReceived?:number }
+    updateData: { status: string; paymentMethod?: string; paidAt?: string;cashReceived?:number;expectedTotal?:number }
   ): Promise<OfflineOutboxItem> {
     if (!updateData.paymentMethod && !["Preparing", "Ready"].includes(updateData.status)) {
       throw new Error("Kitchen updates must be Preparing or Ready. Use cashier settlement to complete an order.");
     }
     return this.db.transaction("rw",[this.db.orders,this.db.outbox],async()=>{
     // 1. Update in local IndexedDB
-    const existing = await this.db.orders.get([tenantId,orderId] as any);
+    const existing = updateData.paymentMethod
+      ? (await this.getOrders(tenantId)).find(o=>o.id===orderId)
+      : await this.db.orders.get([tenantId,orderId] as any);
+    if(updateData.paymentMethod) {
+      await this.assertUnpaid(tenantId,orderId);
+      if(updateData.expectedTotal!==undefined && existing?.total!==updateData.expectedTotal)
+        throw new Error('Bill changed. Check the total and retry.');
+      if(existing?.paidAt || ['Completed','Cancelled'].includes(existing?.status || '')) throw new Error('Bill is closed.');
+      if(updateData.cashReceived!==undefined && (!existing || !Number.isFinite(updateData.cashReceived) || updateData.cashReceived<existing.total))
+        throw new Error('Check the latest bill total before collecting cash.');
+    }
     if (existing && !updateData.paymentMethod) {
       // Kitchen transitions may be shown optimistically; a payment must not
       // become locally Paid before the authoritative server ledger commits.

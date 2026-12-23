@@ -5,13 +5,16 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Order, OrderStatus } from "../shared/types";
 import { ChefHat, Play, CheckCircle, Flame, Clock, AlertTriangle } from "lucide-react";
 
+import {offlineRepository,OutboxProcessor} from '../shared/services/offline';
+
 interface KitchenKDSProps {
+  tenantId?: string;
   orders: Order[];
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   kdsSoundAlerts: boolean;
 }
 
-export default function KitchenKDS({ orders:billOrders, onUpdateOrderStatus, kdsSoundAlerts }: KitchenKDSProps) {
+export default function KitchenKDS({ tenantId, orders:billOrders, onUpdateOrderStatus, kdsSoundAlerts }: KitchenKDSProps) {
   const [servedIds,setServedIds]=useState<string[]>([]),[servingId,setServingId]=useState<string|null>(null),[serveError,setServeError]=useState('');
   const [batchOverrides,setBatchOverrides]=useState<Record<string,{status:OrderStatus;version:number}>>({});
   const orders=useMemo(()=>kitchenTickets(billOrders).map(order=>{const local=batchOverrides[order.id];return local && (order.version || 1)<local.version?{...order,...local}:order;}),[billOrders,batchOverrides]);
@@ -77,8 +80,24 @@ export default function KitchenKDS({ orders:billOrders, onUpdateOrderStatus, kds
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [orders, kdsSoundAlerts]);
+  const saveTicket=async(order:ReturnType<typeof kitchenTickets>[number],status:'Preparing'|'Ready'|'Served')=>{
+    if(!tenantId) return false;
+    setServingId(order.id);
+    setServeError('');
+    try {
+      await offlineRepository.recordKitchen(tenantId,order.parentOrderId || order.id,order.kotBatchId,status,order.version || 1);
+      window.dispatchEvent(new CustomEvent('veggiepos_realtime_event',{detail:{tenantId,entityType:'order'}}));
+      void OutboxProcessor.triggerDrain(tenantId).catch(console.warn);
+      return true;
+    } catch(error:any) {
+      setServeError(error.message);
+      return false;
+    } finally {setServingId(null);}
+  };
   const markServed=async(order:Order)=>{
-    if(servingId)return;setServingId(order.id);setServeError('');
+    if(servingId)return;
+    if(tenantId) {await saveTicket(order,"Served");return;}
+    setServingId(order.id);setServeError('');
     try {const res=await ApiClient.authenticatedFetch((order as any).kotBatchId?`/api/orders/${encodeURIComponent((order as any).parentOrderId)}/kot/${encodeURIComponent((order as any).kotBatchId)}/status`:`/api/orders/${encodeURIComponent(order.id)}/serve`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':ApiClient.generateIdempotencyKey('serve')},body:JSON.stringify({version:order.version || 1,...((order as any).kotBatchId?{status:'Served'}:{})})});const data=await res.json();if(!res.ok || !data.success)throw new Error(data.message || 'Order was not marked served.');setServedIds(ids=>[...ids,order.id]);}
     catch(e:any){setServeError(e.message);}finally{setServingId(null);}
   };
@@ -122,7 +141,10 @@ export default function KitchenKDS({ orders:billOrders, onUpdateOrderStatus, kds
   const handleActionClick = async (order: Order, nextStatus: OrderStatus) => {
     if(servingId)return;
     const ticket=order as any;
-    if(ticket.kotBatchId){
+    if(tenantId) {
+      if(nextStatus!=='Preparing' && nextStatus!=='Ready') return;
+      if(!await saveTicket(order,nextStatus)) return;
+    } else if(ticket.kotBatchId){
       setServingId(order.id);setServeError('');
       try {
         const response=await ApiClient.authenticatedFetch(`/api/orders/${encodeURIComponent(ticket.parentOrderId)}/kot/${encodeURIComponent(ticket.kotBatchId)}/status`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':ApiClient.generateIdempotencyKey('kot-status')},body:JSON.stringify({version:order.version || 1,status:nextStatus})});
