@@ -11,6 +11,9 @@ export interface TenantSubscription {
   lastPaidPlan?:PlanId;
   trialEndsAt?:string;
   trialUsed?:boolean;
+  adminRevision?:string;
+  expiredAt?:string;
+  scheduledPlan?:{plan:'pro'|'enterprise'; start:string; end:string; blocked?:boolean};
   reviewRequired?:boolean;
   inventoryFrozen?:boolean;
   financialReview?:boolean;

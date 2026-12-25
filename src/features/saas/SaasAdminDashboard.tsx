@@ -1,3 +1,4 @@
+import {SubscriptionDesk} from "./SubscriptionDesk";
 import React, { useState, useEffect } from "react";
 import { RestaurantTenant, Order } from "../shared/types";
 import {
@@ -200,11 +201,11 @@ export default function SaasAdminDashboard({
         }
       });
       const data = await res.json();
-      if (data.success) {
-        setLocalTenants(data.tenants);
-      }
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to load restaurants.');
+      setLocalTenants(data.tenants);
+      setError(null);
     } catch (err: any) {
-      console.error("Failed to load live tenants:", err);
+      setError(err.message || 'Unable to refresh restaurants.');
     } finally {
       setIsLoading(false);
     }
@@ -391,30 +392,8 @@ export default function SaasAdminDashboard({
         </button>)}
       </nav>
       {activeAdminTab === "billing" && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4" aria-label="Billing and Subscriptions">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="font-bold text-base text-slate-900">Billing &amp; Subscriptions</h2>
-              <p className="text-xs text-slate-600 mt-1">Read-only status from the authenticated restaurant registry. Payments and invoices are not available in this view.</p></div>
-            <button type="button" onClick={fetchTenants} disabled={isLoading}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold disabled:opacity-50">Refresh subscription data</button>
-          </div>
-          {error && <p role="alert" className="text-sm text-rose-700">Unable to refresh restaurant data: {error}</p>}
-          {localTenants.length === 0 ? <p className="text-sm text-slate-500">No registered restaurants to display.</p> :
-            <div className="overflow-x-auto"><table className="min-w-full text-left text-xs">
-              <thead><tr className="border-b border-slate-200 text-slate-600">
-                <th className="p-3">Restaurant</th><th className="p-3">Plan</th><th className="p-3">Subscription status</th>
-                <th className="p-3">Trial ends</th><th className="p-3">Cycle orders</th><th className="p-3">Staff</th>
-              </tr></thead>
-              <tbody>{localTenants.map(t => <tr key={t.tenantId} className="border-b border-slate-100">
-                <td className="p-3 font-semibold">{t.name}</td>
-                <td className="p-3">{t.plan || "Not available"}</td>
-                <td className="p-3">{t.planStatus || "Not available"}</td>
-                <td className="p-3">{(t as any).subscription?.trialEndsAt || "—"}</td>
-                <td className="p-3">{t.usage?.monthlyOrders ?? "—"}</td>
-                <td className="p-3">{t.usage?.staffCount ?? "—"}</td>
-              </tr>)}</tbody>
-            </table></div>}
-        </section>
+        <SubscriptionDesk tenants={localTenants} session={currentSessionId} loading={isLoading}
+          refresh={fetchTenants} error={error} />
       )}
       {activeAdminTab === "analytics" && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4" aria-label="Restaurant Analytics">

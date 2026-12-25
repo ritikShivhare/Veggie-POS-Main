@@ -4,7 +4,8 @@ import http from 'node:http';
 const identity = vi.hoisted(() => ({getUser: vi.fn(), getClaims: vi.fn()}));
 vi.mock('@supabase/supabase-js', () => ({createClient: () => ({auth: identity})}));
 import {app} from '../server';
-import {sessionService} from '../server/context';
+import {indiaDay} from '../shared/subscriptionAdmin';
+import {sessionService,saveGlobalTenantsList} from '../server/context';
 
 let server: http.Server, base: string;
 const uid = '11111111-1111-4111-8111-111111111111';
@@ -33,6 +34,25 @@ describe('Supabase super-admin exchange and authorization', () => {
     expect(r.headers.get('set-cookie')).toContain('HttpOnly');
     const admin=await fetch(base+'/api/admin/tenants',{headers:{'x-session-id':body.session.sessionId}});
     expect(admin.status).toBe(200);
+  });
+  it('guards subscription writes and history, and mirrors changes to the platform audit',async()=>{
+    const tenantId='test-saas-admin-change';
+    await saveGlobalTenantsList([{tenantId,name:'Example',status:'active'}] as any);
+    const endpoint=base+'/api/admin/subscription/';
+    expect((await fetch(endpoint+'update',{method:'POST'})).status).toBe(401);
+    expect((await fetch(endpoint+'history?tenantId='+tenantId)).status).toBe(401);
+    const token=(await (await exchange()).json()).session.sessionId;
+    const headers={'x-session-id':token,'Content-Type':'application/json'};
+    const registry=await (await fetch(base+'/api/admin/tenants',{headers})).json();
+    const revision=registry.tenants.find((t:any)=>t.tenantId===tenantId).subscriptionRevision;
+    const change={tenantId,revision,reason:'Owner requested upgrade',plan:'pro',trial:false,from:indiaDay(),until:indiaDay(Date.now()+86400000),requestId:crypto.randomUUID()};
+    const submit=(body:any)=>fetch(endpoint+'update',{method:'POST',headers,body:JSON.stringify(body)});
+    expect((await submit({...change,tenantId:'unknown'})).status).toBe(404);
+    expect((await submit(change)).status).toBe(200);
+    const {records}=await (await fetch(endpoint+'history?tenantId='+tenantId,{headers})).json();
+    expect(records[0]).toMatchObject({actor:'supabase:'+uid,reason:change.reason});
+    const {logs}=await (await fetch(base+'/api/admin/audit',{headers})).json();
+    expect(logs[0].eventType).toBe('SUBSCRIPTION_UPDATED');
   });
   it.each(['aal1',null])('rejects assurance %s',async aal=>{
     identity.getClaims.mockResolvedValue({data:{claims:{sub:uid,aal,exp:Math.floor(Date.now()/1000)+600}},error:null});

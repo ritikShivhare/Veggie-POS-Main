@@ -1,3 +1,5 @@
+import {listPaymentLinks} from '../server/features/billing/CashfreeBilling';
+import {history,revision,updateSubscription} from '../server/features/billing/AdminSubscriptions';
 import {subscriptionUsage,resolveSubscriptionReview,getPlanLimits} from '../server/features/billing/SubscriptionLifecycle';
 import rateLimit from "express-rate-limit";
 import express from "express";
@@ -95,7 +97,7 @@ router.get("/admin/tenants", adminAuthMiddleware, async (req, res) => {
           ...t,
           plan: sub.plan || "free",
           planStatus: sub.status || "active",
-          subscription:sub,limits:getPlanLimits(sub),
+          subscription:sub,subscriptionRevision:revision(sub),limits:getPlanLimits(sub),
           ownerPin,
           usage: await subscriptionUsage(t.tenantId,sub)
         };
@@ -112,6 +114,51 @@ router.get("/admin/tenants", adminAuthMiddleware, async (req, res) => {
     res.json({ success: true, tenants: enrichedTenants });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+router.get('/admin/subscription/history',adminAuthMiddleware,async(req,res)=>{
+  try {
+    const id=req.query.tenantId;
+    if(typeof id!=='string'|| !(await getGlobalTenantsList()).some(t=>t.tenantId===id))
+      return res.status(404).json({success:false,error:'Restaurant not found.'});
+    res.set('Cache-Control','private, no-store');
+    const [records,links,reviews]=await Promise.all([
+      history(id), listPaymentLinks(id),
+      Database.getInstance().getObject<{kind:string;reason:string;actor:string;at:string}[]>(id,'subscription_review_audit')
+    ]);
+    const events=[
+      ...links.filter(l=>l.activated || l.reversed).map(l=>({
+        at:l.createdAt, label:'Cashfree link created · '+l.plan+' · ₹'+l.amount, detail:l.id+' · '+l.status
+      })),
+      ...(reviews || []).map(r=>({at:r.at,label:r.kind+' review · '+r.actor,detail:r.reason}))
+    ].sort((a,b)=>b.at.localeCompare(a.at));
+    res.json({success:true,records,events});
+  } catch {res.status(503).json({success:false,error:'History unavailable.'});}
+});
+
+router.post('/admin/subscription/update',adminAuthMiddleware,async(req,res)=>{
+  try {
+    const id=req.body?.tenantId;
+    if(typeof id!=='string'|| !(await getGlobalTenantsList()).some(t=>t.tenantId===id))
+      return res.status(404).json({success:false,error:'Restaurant not found.'});
+    const actor=(req as any).session.userId;
+    const {record,replayed}=await updateSubscription(req.body,actor);
+    // The authoritative audit record is committed with the entitlement.
+    // The platform log is a separate tenant and must never roll back a receipt.
+    if(!replayed) {
+      try {
+        await Database.getInstance().runTransaction('saas-admin',async trx=>{
+          await auditLogService.log('saas-admin','SUBSCRIPTION_UPDATED',actor,
+            record.action+' · '+id+' · '+record.previous+' → '+record.change.plan,
+            {tenantId:id,changeId:record.id},trx);
+        });
+      } catch {console.warn('Platform audit mirror failed for subscription change',record.id);}
+    }
+    res.json({success:true,record,replayed});
+  } catch(error:any) {
+    const status=[400,409].includes(error.status)?error.status:503;
+    res.status(status).json({success:false,error:status===503?'Could not confirm the update. Check history before retrying.':error.message});
   }
 });
 

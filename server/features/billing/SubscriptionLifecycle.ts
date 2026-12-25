@@ -36,6 +36,13 @@ export async function freezeToFree(tenantId:string,sub:TenantSubscription,deadli
   return {...sub,plan:'free',lastPaidPlan:sub.plan==='free'?sub.lastPaidPlan:sub.plan,status:'active',isReadOnly:false,inventoryFrozen:true,trialEndsAt:undefined,
     cycleStart:iso(deadline),cycleEnd:iso(deadline+CYCLE),frozenKots,staffSelectionRequired:excess || sub.staffSelectionRequired};
 }
+export function applyTerm(sub:TenantSubscription,plan:'pro'|'enterprise',start:number,end:number):TenantSubscription {
+  const renew=sub.plan===plan && !sub.trialEndsAt && Date.parse(sub.paidUntil || '')>=start;
+  return {...sub,plan,status:'active',isReadOnly:false,inventoryFrozen:false,scheduledPlan:undefined,
+    expiredAt:undefined,trialEndsAt:undefined,paidUntil:iso(end),lastPaidPlan:plan,
+    cycleStart:renew?sub.cycleStart:iso(start),cycleEnd:renew?sub.cycleEnd:iso(start+CYCLE)};
+}
+
 export async function getSubscription(tenantId:string):Promise<TenantSubscription> {
  return db().runTransaction(tenantId,async()=>{
   let sub=await db().getObject<TenantSubscription>(tenantId,'subscription_v1');
@@ -47,8 +54,17 @@ export async function getSubscription(tenantId:string):Promise<TenantSubscriptio
   sub.cycleStart ||= iso(now); sub.cycleEnd ||= iso(Date.parse(sub.cycleStart)+CYCLE);
   // Existing paid records receive a bounded migration cycle, never perpetual access.
   if(sub.plan!=='free' && !sub.paidUntil && !sub.trialEndsAt) sub.paidUntil=sub.cycleEnd;
+  // Activate future grants on the first entitlement read, before expiry
+  // processing so a seamless renewal never freezes open orders or staff.
+  const pending=sub.scheduledPlan;
+  if(pending && !pending.blocked && now>=Date.parse(pending.start)) {
+    const activeStaff=(await db().getSlice<any>(tenantId,'staff') || []).filter(s=>s.role!=='Owner' && isActiveStaff(s));
+    if(sub.financialReview || sub.reviewRequired || activeStaff.length>PLAN_LIMITS[pending.plan].staffCount ||
+       now>=Date.parse(pending.end)) pending.blocked=true;
+    else sub=applyTerm(sub,pending.plan,Date.parse(pending.start),Date.parse(pending.end));
+  }
   const expiry=sub.trialEndsAt || (sub.plan!=='free'?sub.paidUntil:undefined);
-  if(expiry && now>=Date.parse(expiry)) sub=await freezeToFree(tenantId,sub,Date.parse(expiry),Boolean(sub.trialEndsAt));
+  if(expiry && now>=Date.parse(expiry)) sub={...await freezeToFree(tenantId,sub,Date.parse(expiry),Boolean(sub.trialEndsAt)),expiredAt:expiry};
   if(!sub.trialEndsAt && now>=Date.parse(sub.cycleEnd)) {
     const steps=Math.floor((now-Date.parse(sub.cycleStart))/CYCLE);
     sub.cycleStart=iso(Date.parse(sub.cycleStart)+steps*CYCLE);sub.cycleEnd=iso(Date.parse(sub.cycleStart)+CYCLE);
@@ -105,14 +121,14 @@ export async function activatePaidPlan(tenantId:string,plan:'pro'|'enterprise',p
   const same=(sub.lastPaidPlan || sub.plan)===plan;
   const start=same && previous && at<=previous+DAY?previous:at;
   await saveSubscription(tenantId,{...sub,plan,status:'active',isReadOnly:false,inventoryFrozen:false,trialEndsAt:undefined,
-    paidUntil:iso(start+CYCLE),lastPaidPlan:plan,cycleStart:iso(start>at?Date.parse(sub.cycleStart):start),cycleEnd:iso(start>at?Date.parse(sub.cycleEnd):start+CYCLE)});
+    expiredAt:undefined,scheduledPlan:sub.scheduledPlan?{...sub.scheduledPlan,blocked:true}:undefined,paidUntil:iso(start+CYCLE),lastPaidPlan:plan,cycleStart:iso(start>at?Date.parse(sub.cycleStart):start),cycleEnd:iso(start>at?Date.parse(sub.cycleEnd):start+CYCLE)});
   await db().saveObject(tenantId,`paid_activation:${paymentId}`,{plan,paidAt});
  });
 }
 export async function flagFinancialReview(tenantId:string,paymentId:string,reason:string) {
  await db().runTransaction(tenantId,async()=>{
   let sub=await getSubscription(tenantId);sub=await freezeToFree(tenantId,sub,Date.now());
-  await saveSubscription(tenantId,{...sub,financialReview:true,financialReviewReason:reason});
+  await saveSubscription(tenantId,{...sub,financialReview:true,financialReviewReason:reason,scheduledPlan:sub.scheduledPlan?{...sub.scheduledPlan,blocked:true}:undefined});
   await db().saveObject(tenantId,`paid_activation:${paymentId}`,{reversed:true,reason});
  });
 }
