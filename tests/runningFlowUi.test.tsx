@@ -26,7 +26,12 @@ it('keeps discount and Manager PIN out of initial entry and requires an explicit
  expect(host.querySelector('#pos-apply-discount-btn')).toBeNull();expect(host.textContent).not.toContain('Approving Manager');
  await act(async()=>(host.querySelector('#menu-item-card-meal') as HTMLDivElement).click());
  await click('Submit Order (Send to KDS)');expect(created).not.toHaveBeenCalled();expect(host.textContent).toContain('Choose an existing bill');
- await change('#pos-running-bill-select','bill');await click('Add Items & Send to KDS');
+ const choose = async (value:string) => act(async()=>host.querySelector<HTMLInputElement>(`input[name="running-bill"][value="${value}"]`)!.click());
+ await choose('bill');
+ expect(host.querySelector('details[open]')).toBeTruthy();
+ await choose('new');
+ expect(host.textContent).not.toContain('Combined estimate');
+ await choose('bill');await click('Add Items & Send to KDS');
  expect(created).toHaveBeenCalledOnce();expect(created.mock.calls[0][0]).toMatchObject({appendToOrderId:'bill',expectedVersion:1,items:[{quantity:1}]});
  expect(created.mock.calls[0][0].managerPin).toBeUndefined();
 });

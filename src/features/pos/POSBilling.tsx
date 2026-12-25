@@ -1226,14 +1226,66 @@ export default function POSBilling({
             </button>
           </div>
 
-          {(candidates.length>0 || appendTarget) && <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-3">
-            <label htmlFor="pos-running-bill-select" className="block text-sm font-semibold text-blue-950">Continue a running bill?</label>
-            <select id="pos-running-bill-select" value={orderChoice} onChange={e=>{const order=orders.find(o=>o.id===e.target.value);if(order)chooseBill(order);else setOrderChoice(e.target.value);}} className="min-h-11 w-full rounded-lg border bg-white p-2 text-sm">
-              <option value="">Choose a bill or start separate</option><option value="new">Start separate bill</option>
-              {candidates.map(o=><option key={o.id} value={o.id}>Add to bill #{displayOrderNumber(o.orderNumber)} · ₹{o.total.toFixed(2)}{o.customerName?` · ${o.customerName}`:''}</option>)}
-            </select>
-            {appendTarget&&<><p className="text-sm text-blue-950">Already sent: {appendTarget.items.reduce((n,i)=>n+i.quantity,0)} items · ₹{appendTarget.total.toFixed(2)}. Only new cart items go to the next KOT.</p><ul aria-label="Previously sent items" className="max-h-32 overflow-y-auto text-xs text-slate-700">{appendTarget.items.map((i,index)=><li key={i.lineId || index}>{i.quantity} × {i.menuItem.name}{i.note?` · ${i.note}`:''}</li>)}</ul><p className="text-sm font-semibold">Combined estimate: ₹{runningTotals(sumMoney([appendTarget.subtotal,subtotal]),appendTarget.running?.gstRate ?? (appendTarget.subtotal?appendTarget.tax/appendTarget.subtotal*100:5)).total.toFixed(2)}</p></>}
-          </div>}
+          {(candidates.length > 0 || appendTarget) && (
+            <fieldset className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-slate-900 shadow-sm">
+              <legend className="sr-only">Choose a bill</legend>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <Receipt size={17} className="text-teal-700" aria-hidden /> Choose a bill
+                </span>
+                {orderChoice && (
+                  <button type="button" onClick={() => setOrderChoice("")}
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-teal-600">
+                    Clear choice
+                  </button>
+                )}
+              </div>
+              <div className="max-h-52 space-y-2 overflow-y-auto p-1">
+                <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold transition-colors hover:border-teal-400 has-checked:border-teal-600 has-checked:bg-teal-50 has-focus-visible:ring-2 has-focus-visible:ring-teal-600">
+                  <Plus size={18} className="text-teal-700" aria-hidden />
+                  Start separate bill
+                  <input type="radio" name="running-bill" value="new" checked={orderChoice === "new"}
+                    onChange={() => setOrderChoice("new")} className="ml-auto size-4 shrink-0 accent-teal-700" />
+                </label>
+                {candidates.map(order => (
+                  <label key={order.id} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm transition-colors hover:border-teal-400 has-checked:border-teal-600 has-checked:bg-teal-50 has-focus-visible:ring-2 has-focus-visible:ring-teal-600">
+                    <span className="min-w-0 flex-1 break-words font-semibold">
+                      Add to bill #{displayOrderNumber(order.orderNumber)}
+                      {order.customerName && <span className="block text-xs font-normal text-slate-600">{order.customerName}</span>}
+                    </span>
+                    <span className="font-bold tabular-nums text-teal-800">₹{order.total.toFixed(2)}</span>
+                    <input type="radio" name="running-bill" value={order.id} checked={orderChoice === order.id}
+                      onChange={() => chooseBill(order)} className="size-4 shrink-0 accent-teal-700" />
+                  </label>
+                ))}
+              </div>
+              {appendTarget && (
+                <div key={appendTarget.id} className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <details open>
+                    <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-700 marker:text-teal-700 hover:bg-slate-50">
+                      Already sent · {appendTarget.items.reduce((n,i)=>n+i.quantity,0)} items · ₹{appendTarget.total.toFixed(2)}
+                    </summary>
+                    <ul aria-label="Previously sent items" className="max-h-32 divide-y divide-slate-100 overflow-y-auto px-3 text-xs">
+                      {appendTarget.items.map((i,index) => (
+                        <li key={i.lineId || index} className="flex items-baseline gap-2 py-1.5">
+                          <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-bold tabular-nums">{i.quantity} ×</span>
+                          <span className="min-w-0 break-words">{i.menuItem.name}
+                            {i.note && <span className="block text-slate-500">{i.note}</span>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                  <p className="flex items-start gap-1.5 px-3 py-2 text-xs text-teal-800">
+                    <Check size={15} className="shrink-0" aria-hidden /> Only new cart items go to the next KOT.
+                  </p>
+                  <p aria-live="polite" className="flex flex-wrap items-center justify-between gap-1 bg-slate-900 px-3 py-2 text-sm font-semibold text-white">
+                    Combined estimate: <strong className="text-lg tabular-nums text-teal-300">₹{runningTotals(sumMoney([appendTarget.subtotal,subtotal]),appendTarget.running?.gstRate ?? (appendTarget.subtotal?appendTarget.tax/appendTarget.subtotal*100:5)).total.toFixed(2)}</strong>
+                  </p>
+                </div>
+              )}
+            </fieldset>
+          )}
           {/* Loyalty Guest Selection */}
           <div className="space-y-1 bg-slate-100 p-2.5 rounded-xl border border-slate-200/50">
             <label className="text-[9px] text-slate-500 font-bold uppercase tracking-wider block">Registered Loyalty Guest (Optional)</label>

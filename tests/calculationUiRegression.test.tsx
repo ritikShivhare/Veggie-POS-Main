@@ -61,8 +61,8 @@ it('shows a negative estimated profit including its sign',async()=>{
 it('uses the saved GST snapshot for the add-on estimate',async()=>{
  const meal={id:'meal',name:'Meal',price:100,category:'Audit',isAvailable:true};const existing={...bill('open',105,'Pending'),tableNo:'T-01',version:1,items:[{menuItem:meal,quantity:1}],running:{billVersion:1,gstRate:5,batches:[],operations:{}}};
  await act(async()=>root.render(<POSBilling menuItems={[meal] as any} ingredients={[]} recipes={[]} settings={{...settings,gstPercentage:12} as any} currentStaff={{...owner,pin:'',permissions:['orders']} as any} orders={[existing]} onOrderCreated={()=>{}} onUpdateOrderStatus={()=>{}} onUpdateIngredients={()=>{}} customers={[]} setCustomers={()=>{}}/>));
- await act(async()=>(host.querySelector('#menu-item-card-meal') as HTMLElement).click());const select=host.querySelector('#pos-running-bill-select') as HTMLSelectElement;
- await act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value')!.set!.call(select,'open');select.dispatchEvent(new Event('change',{bubbles:true}));});
+ await act(async()=>(host.querySelector('#menu-item-card-meal') as HTMLElement).click());
+ await act(async()=>host.querySelector<HTMLInputElement>('input[name="running-bill"][value="open"]')!.click());
  expect(host.textContent).toContain('Combined estimate: ₹210.00');
 });
 it('collects a cashier opening float before starting the shift',async()=>{
