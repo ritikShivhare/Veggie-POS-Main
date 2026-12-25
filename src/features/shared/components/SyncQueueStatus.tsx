@@ -4,6 +4,7 @@ import {offlineRepository,OutboxProcessor,PAID_REVIEW} from '../services/offline
 import {ApiClient} from '../services/api';
 export default function SyncQueueStatus({tenantId}:{tenantId:string}) {
   const [items,setItems]=useState<any[]>([]),[error,setError]=useState('');
+  const [waiting,setWaiting]=useState(false);
   const [last,setLast]=useState<string>();
   const [busy,setBusy]=useState(false);
   const [online,setOnline]=useState(navigator.onLine);
@@ -13,6 +14,7 @@ export default function SyncQueueStatus({tenantId}:{tenantId:string}) {
     ]);
     setOnline(navigator.onLine);
     setLast(metadata?.lastSyncedAt);
+    if(metadata?.lastSyncedAt && Date.now()-Date.parse(metadata.lastSyncedAt)<30000) setWaiting(false);
     setItems(queue.filter(i=>!["SYNCED","completed"].includes(i.status)));
   };
   useEffect(()=>{
@@ -25,11 +27,13 @@ export default function SyncQueueStatus({tenantId}:{tenantId:string}) {
   },[tenantId]);
   const retrySafe=async()=>{
     setBusy(true);
+    setWaiting(false);
     setError("");
     try {
-      const sync=await ApiClient.getTenantSync(tenantId);
-      if(!sync.success || !sync.initialized || !sync.data?.orders) throw new Error("Cannot verify server orders. Check connection and sign in again.");
-      await offlineRepository.saveOrders(tenantId,sync.data.orders);
+      const sync=await ApiClient.getTenantSync(tenantId,undefined,"orders");
+      if(sync.error==="SYNC_UNREACHABLE"){setWaiting(true);return;}
+      if(!sync.success || !sync.initialized || !Array.isArray(sync.data?.orders)) throw new Error(sync.error==="UNAUTHORIZED"?"Session expired. Sign in again.":"Could not verify orders. Keep saved changes and retry.");
+      await offlineRepository.saveOrders(tenantId,sync.data.orders,true);
       await offlineRepository.resumeAuthOperations(tenantId);
       window.dispatchEvent(new CustomEvent("veggiepos_realtime_event",{detail:{tenantId,entityType:"order"}}));
       await OutboxProcessor.triggerDrain(tenantId);
@@ -60,8 +64,9 @@ export default function SyncQueueStatus({tenantId}:{tenantId:string}) {
     }catch(e:any){setError(e.message);}
   };
   const stale=!last || Date.now()-Date.parse(last)>30000;
-  const failed=error || (online && last && stale) || items.some(i=>['failed','conflict','validation_error','auth_error'].includes(i.status));
-  const label=failed?'Failed':items.length || !online || stale?'Pending':'Synced';
+  const retrying=(item:any)=>item.status==='failed' && /network timeout|network unreachable|failed to fetch|networkerror|load failed/i.test(item.lastError || '');
+  const failed=error || items.some(i=>!retrying(i) && ['failed','conflict','validation_error','auth_error'].includes(i.status));
+  const label=failed?'Failed':items.length || !online || stale || waiting?'Pending':'Synced';
   return <aside aria-label="Sync status" className="relative z-20 shrink-0 border-b border-slate-200 bg-white text-xs text-slate-700">
     <div className="flex flex-wrap items-center gap-x-3 px-4 py-1">
       <span role="status" className={failed?'font-bold text-red-700':label==='Synced'?'font-bold text-teal-700':'font-bold text-amber-800'}>
@@ -80,13 +85,14 @@ export default function SyncQueueStatus({tenantId}:{tenantId:string}) {
         <p>Keep this device’s data until all changes sync. Never collect payment twice.</p>
         {items.map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b py-2">
           <div className="min-w-0 break-words"><b>{item.operationType} · {item.entityId?.slice(-12)}</b>
-            <p>{item.status} · {item.lastError || 'Waiting to sync'}</p></div>
+            <p>{retrying(item)?'Retrying automatically':item.status} · {item.lastError || 'Waiting to sync'}</p></div>
           {item.lastError!==PAID_REVIEW && item.entityType!=='payment' && item.operationType!=='KOT_STATUS' &&
             ['conflict','validation_error'].includes(item.status) &&
             <button type="button" onClick={()=>retry(item)} className="shrink-0 rounded border p-2">Review / retry</button>}
         </div>)}
       </div>
     </details>}
+    {online && (waiting || (last && stale)) && <p className="px-4 pb-2 text-amber-800">Waiting for server updates. Retrying automatically. Keep saved changes on this device.</p>}
     {error && <p role="alert" className="px-4 pb-2 text-red-700">{error}</p>}
   </aside>;
 }

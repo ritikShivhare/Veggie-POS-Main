@@ -68,3 +68,14 @@ it('does not grant trial features during unresolved Financial Review',async()=>{
  await saveSubscription(tenant,{plan:'free',status:'active',isReadOnly:false,financialReview:true,trialUsed:false});
  const response=await request('/billing/start-trial',{});expect(response.status).toBe(403);expect((await getSubscription(tenant)).plan).toBe('free');
 });
+it('checks only scoped orders with the same permissions and service status as full sync',async()=>{
+ await db.saveSlice(tenant,'orders',[{id:'ord',status:'Ready',managerPin:'private',date:new Date().toISOString()}]);
+ await db.saveObject(tenant,'order_service_state',{ord:{servedAt:'2026-01-01T11:00:00Z'}});
+ const full=await (await request('/sync')).json();
+ const fast=await (await request('/sync?scope=orders')).json();
+ expect(fast.data.orders).toEqual(full.data.orders);
+ expect(fast.data.orders[0].servedAt).toBe('2026-01-01T11:00:00Z');
+ expect(fast.data.orders[0]).not.toHaveProperty('managerPin');
+ expect(fast.data.menuItems).toBeUndefined();
+ expect((await request('/sync?scope=orders&tenantId=wrong')).status).toBe(403);
+});

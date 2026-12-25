@@ -192,24 +192,25 @@ export class ApiClient {
   /**
    * Fetches the full tenant synchronized state from the server database.
    */
-  public static getTenantSync(tenantId: string, sessionId?: string): Promise<SyncResponse> {
+  public static getTenantSync(tenantId: string, sessionId?: string, scope: "all" | "orders" = "all"): Promise<SyncResponse> {
     // Share only an in-flight read for this exact tenant/session, never cached data
     // across users. Release on success and failure so a later poll can retry.
     const effectiveSession = sessionId || this.inMemorySessionId || undefined;
-    const key = JSON.stringify([tenantId, effectiveSession || null]);
+    const key = JSON.stringify([tenantId, effectiveSession || null, scope]);
     const pending = this.syncRequests.get(key);
     if (pending) return pending;
-    const request = this.fetchTenantSync(tenantId, effectiveSession).finally(() => {
+    const request = this.fetchTenantSync(tenantId, effectiveSession, scope).finally(() => {
       if (this.syncRequests.get(key) === request) this.syncRequests.delete(key);
     });
     this.syncRequests.set(key, request);
     return request;
   }
 
-  private static async fetchTenantSync(tenantId: string, sessionId?: string): Promise<SyncResponse> {
+  private static async fetchTenantSync(tenantId: string, sessionId: string | undefined, scope: "all" | "orders"): Promise<SyncResponse> {
     try {
-      const read = () => fetch(`/api/sync?tenantId=${encodeURIComponent(tenantId)}`, {
-        signal: AbortSignal.timeout(30000),
+      const read = () => fetch(`/api/sync?tenantId=${encodeURIComponent(tenantId)}${scope === "orders" ? "&scope=orders" : ""}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(scope === "orders" ? 15000 : 30000),
         headers: this.getHeaders(tenantId, sessionId),
         credentials: "include"
       });
@@ -229,6 +230,9 @@ export class ApiClient {
             message: "Active security session required."
           };
         }
+        if ([408, 502, 503, 504].includes(response.status)) {
+          return {success:false, initialized:false, error:"SYNC_UNREACHABLE"};
+        }
         this.handleHttpError(response, "Fetch sync state failed");
       }
       const contentType = response.headers.get("content-type") || "";
@@ -240,6 +244,9 @@ export class ApiClient {
       const data: SyncResponse = await response.json();
       return this.handleApiResponse(`ApiClient.getTenantSync for tenant ${tenantId}`, data);
     } catch (error: any) {
+      if (["TimeoutError","AbortError","TypeError"].includes(error?.name) || /timed out/i.test(error?.message)) {
+        return {success:false, initialized:false, error:"SYNC_UNREACHABLE"};
+      }
       this.logApiError(`ApiClient.getTenantSync error for tenant ${tenantId}`, error);
       return {
         success: false,

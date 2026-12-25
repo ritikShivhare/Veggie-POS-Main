@@ -128,22 +128,30 @@ export function useAuthSession({
     const isSaaS = (currentStaff?.role as string) === "SaaS Owner";
     const requestTenantId = isSaaS ? "saas-admin" : activeTenantId;
 
+    let validating = false;
+    const lifetime = new AbortController();
     const validateInterval = setInterval(async () => {
+      if (validating || !navigator.onLine) return;
+      validating = true;
       try {
         const res = await fetch("/api/auth/validate", {
+          signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(60000)]),
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({ sessionId: currentSessionId, tenantId: requestTenantId })
         });
+        if (res.status >= 500 || res.status === 429) return;
         const data = await res.json();
-        if (!data.success) {
+        if (!lifetime.signal.aborted && !data.success) {
           setCurrentStaff(null);
           setCurrentSessionId(null);
           alert(data.message || "Your session has expired or has been revoked by an administrator.");
         }
       } catch (err) {
-        console.warn("Keep-alive validation warning (transient fetch failure):", err);
+        if (!lifetime.signal.aborted) console.warn("Keep-alive validation warning (transient fetch failure):", err);
+      } finally {
+        validating = false;
       }
     }, 12000);
 
@@ -169,6 +177,7 @@ export function useAuthSession({
     }, 1000);
 
     return () => {
+      lifetime.abort();
       clearInterval(validateInterval);
       clearInterval(idleCheckInterval);
     };

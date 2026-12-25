@@ -73,7 +73,10 @@ router.get("/privacy/export",authMiddleware,requireRole("Owner"),async(req,res)=
 router.get("/sync", authMiddleware, async (req, res) => {
   const tenantId = (req as any).tenantId;
   try {
-    const data = await syncService.getFullState(tenantId);
+    res.set('Cache-Control','private, no-store');
+    const data = req.query.scope === 'orders'
+      ? {orders: await syncService.getOrderState(tenantId)}
+      : await syncService.getFullState(tenantId, Boolean((req as any).subscription));
     res.json({
       success: true,
       initialized: data !== null,

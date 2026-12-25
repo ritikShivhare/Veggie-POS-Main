@@ -1,5 +1,4 @@
 import {isDeepStrictEqual} from 'node:util';
-import {realtimeService} from '../shared/RealtimeService';
 import crypto from 'node:crypto';
 import {Database} from '../shared/database';
 import type {TenantSubscription} from '../shared/subscription';
@@ -15,6 +14,8 @@ export function getPlanLimits(sub:TenantSubscription) {
 }
 export async function saveSubscription(tenantId:string,sub:TenantSubscription):Promise<void> {
   await db().saveObject(tenantId,'subscription_v1',sub);
+  // Avoid importing the session and staff repositories while BaseRepository is initializing.
+  const {realtimeService} = await import('../shared/RealtimeService');
   realtimeService.broadcastSyncUpdate(tenantId,'subscription');
 }
 export async function freezeToFree(tenantId:string,sub:TenantSubscription,deadline:number,trial=false):Promise<TenantSubscription> {

@@ -276,14 +276,15 @@ export class SessionService {
   /**
    * Validate a session token/ID and touch its lastActivityTimestamp
    */
-  public async validateAndTouchSession(tenantId: string, sessionId: string): Promise<UserSession | null> {
+  public async validateAndTouchSession(tenantId: string, sessionId: string, onSubscription?: (sub: Awaited<ReturnType<typeof getSubscription>>) => void): Promise<UserSession | null> {
     return this.db.runTransaction(tenantId, async () => {
     const sessions = await this.getActiveSessions(tenantId);
     const session = sessions.find(s => s.sessionId === sessionId);
     if (!session || session.securityVersion !== 2) return null;
     if ((session.role === 'SaaS Owner' || tenantId === 'saas-admin') && !isTrustedSuperAdminSession(session)) return null;
     if (session.role !== "SaaS Owner") {
-      await getSubscription(tenantId);
+      const subscription = await getSubscription(tenantId);
+      onSubscription?.(subscription);
       const staff=await new StaffRepository().getById(tenantId,session.userId);
       if (!staff || !isActiveStaff(staff) || staff.role !== session.role || session.authVersion !== (staff.version || 1)) return null;
       session.permissions = staff.permissions || [];

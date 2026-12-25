@@ -204,8 +204,12 @@ export const authMiddleware = async (req: express.Request, res: express.Response
   let session: any = null;
   const resolvedTenantId = await sessionService.resolveTenantId(sessionId, getGlobalTenantsList);
 
+  let checkedSubscription: Awaited<ReturnType<typeof getSubscription>> | undefined;
   if (resolvedTenantId) {
-    session = await sessionService.validateAndTouchSession(resolvedTenantId, sessionId);
+    // Reuse only this request's entitlement check, never cache across sessions or writes.
+    session = req.method === "GET" && req.path.endsWith("/sync")
+      ? await sessionService.validateAndTouchSession(resolvedTenantId, sessionId, sub => {checkedSubscription = sub;})
+      : await sessionService.validateAndTouchSession(resolvedTenantId, sessionId);
   }
 
   if (!session) {
@@ -264,7 +268,7 @@ export const authMiddleware = async (req: express.Request, res: express.Response
   }
 
   // Load subscription to enforce read-only restrictions
-  const sub = await getSubscription(tenantId);
+  const sub = checkedSubscription ?? await getSubscription(tenantId);
   (req as any).subscription = sub;
 
   const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);

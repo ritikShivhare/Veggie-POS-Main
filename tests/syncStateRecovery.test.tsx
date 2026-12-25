@@ -3,10 +3,10 @@ import React, {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const mocks=vi.hoisted(()=>({getSync:vi.fn(),saveSync:vi.fn(),loadLocal:vi.fn(),saveLocal:vi.fn(),getOrders:vi.fn(),getCustomers:vi.fn(async()=>[])}));
+const mocks=vi.hoisted(()=>({saveOrders:vi.fn(),getSync:vi.fn(),saveSync:vi.fn(),loadLocal:vi.fn(),saveLocal:vi.fn(),getOrders:vi.fn(),getCustomers:vi.fn(async()=>[])}));
 vi.mock('../src/features/shared/services/api',()=>({ApiClient:{getTenantSync:mocks.getSync,saveTenantSync:mocks.saveSync}}));
 vi.mock('../src/features/shared/services/offline',()=>({
-  offlineRepository:{getFullTenantState:mocks.loadLocal,saveFullTenantState:mocks.saveLocal,getOrders:mocks.getOrders,getCustomers:mocks.getCustomers,getShifts:vi.fn(async()=>[]),resumeAuthOperations:vi.fn(async()=>{})},
+  offlineRepository:{saveOrders:mocks.saveOrders,getFullTenantState:mocks.loadLocal,saveFullTenantState:mocks.saveLocal,getOrders:mocks.getOrders,getCustomers:mocks.getCustomers,getShifts:vi.fn(async()=>[]),resumeAuthOperations:vi.fn(async()=>{})},
   OutboxProcessor:{triggerDrain:vi.fn(async()=>{})}
 }));
 import {useSyncState} from '../src/features/shared/hooks/useSyncState';
@@ -79,4 +79,35 @@ describe('tenant synchronization recovery',()=>{
     expect(latest.menuItems.map(x=>x.name)).toEqual(['restaurant-b-only']);
     expect(latest.isTenantDataReady).toBe(true);
   });
+});
+it('recovers orders after timeout without replacing the rest of the restaurant',async()=>{
+ mocks.getSync.mockResolvedValueOnce(snapshot('original')).mockResolvedValueOnce({success:false,error:'SYNC_UNREACHABLE'})
+   .mockResolvedValueOnce({success:true,initialized:true,data:{orders:[{id:'ready'}]}}).mockResolvedValue(snapshot('fresh'));
+ await render();
+ mocks.getOrders.mockResolvedValue([{id:'ready'}]);
+ await advance(3500);
+ expect(mocks.getSync).toHaveBeenLastCalledWith('restaurant-a','synthetic-session','orders');
+ expect(mocks.saveOrders).toHaveBeenCalledWith('restaurant-a',[{id:'ready'}],true);
+ expect(latest.menuItems[0].name).toBe('original');
+ expect(latest.orders[0].id).toBe('ready');
+ await advance(3500);
+ expect(latest.menuItems[0].name).toBe('fresh');
+});
+it('prioritizes a realtime order event during a slow full read without wiping newer orders',async()=>{
+ let socket:any;
+ class Socket {
+   constructor(){socket=this;}
+   close(){}
+ }
+ vi.stubGlobal('WebSocket',Socket);
+ let complete!:(snapshot:any)=>void;
+ mocks.getSync.mockResolvedValueOnce(snapshot('initial'))
+   .mockImplementationOnce(()=>new Promise(resolve=>{complete=resolve}))
+   .mockResolvedValueOnce({success:true,initialized:true,data:{orders:[{id:'new'}]}});
+ await render();
+ await advance(3500);
+ await act(async()=>{socket.onmessage({data:JSON.stringify({type:'sync:updated',slice:'orders',tenantId:'restaurant-a'})});});
+ expect(mocks.saveOrders).toHaveBeenCalledWith('restaurant-a',[{id:'new'}],true);
+ await act(async()=>complete(snapshot('older')));
+ expect(mocks.saveLocal.mock.calls.at(-1)?.[1].orders).toBeUndefined();
 });

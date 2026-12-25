@@ -198,6 +198,35 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
     let pollingInterval: any = null;
 
     let syncReadInFlight = false;
+    let realtimeReady = false;
+    let lastFull = 0;
+    let orderRevision = 0;
+    const markOrderChange = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.tenantId === activeTenantId && ["order","payment"].includes(detail.entityType)) orderRevision++;
+    };
+    window.addEventListener("veggiepos_realtime_event", markOrderChange);
+    let orderRead = false;
+    let orderQueued = false;
+    // Order events must not wait behind a slow inventory/history snapshot.
+    const refreshOrders = async () => {
+      if (!active || !navigator.onLine) return;
+      if (orderRead) { orderQueued = true; return; }
+      orderRead = true;
+      try {
+        const result = await ApiClient.getTenantSync(activeTenantId,currentSessionId || undefined,"orders");
+        if (!active || !result.success || !result.initialized || !Array.isArray(result.data?.orders)) return;
+        await offlineRepository.saveOrders(activeTenantId,result.data.orders,true);
+        if (!active) return;
+        await afterSnapshot();
+        if (active) window.dispatchEvent(new CustomEvent("veggiepos_realtime_event",{detail:{tenantId:activeTenantId,entityType:"order"}}));
+      } catch (error) {
+        console.warn("Order reconciliation will retry",error);
+      } finally {
+        orderRead = false;
+        if (orderQueued) { orderQueued = false; void refreshOrders(); }
+      }
+    };
     const fetchSyncUpdates = async () => {
       if (!active || syncReadInFlight) return;
       syncReadInFlight = true;
@@ -206,7 +235,9 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           return;
         }
 
+        const beforeRead = orderRevision;
         const json = await ApiClient.getTenantSync(activeTenantId, currentSessionId || undefined);
+        if (active && json.error === "SYNC_UNREACHABLE") void refreshOrders();
         if (!active) return;
 
         if (hasPendingChangesRef.current || (Date.now() - lastSaveTimeRef.current < 1500)) {
@@ -215,7 +246,10 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
 
         if (json.success && json.initialized && json.data) {
           const d = json.data;
-          await offlineRepository.saveFullTenantState(activeTenantId,d);
+          // An older full read must not remove an order just received from another device.
+          await offlineRepository.saveFullTenantState(activeTenantId,
+            beforeRead === orderRevision ? d : {...d, orders:undefined});
+          lastFull = Date.now();
           await afterSnapshot();
           if (!active) return;
           d.orders=await offlineRepository.getOrders(activeTenantId) as Order[];
@@ -260,12 +294,17 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
 
     const fetchSync = async () => {
       try {
+        const beforeRead = orderRevision;
         const json = await ApiClient.getTenantSync(activeTenantId, currentSessionId || undefined);
+        if (active && json.error === "SYNC_UNREACHABLE") void refreshOrders();
         if (!active) return;
 
         if (json.success && json.initialized && json.data) {
           const d = json.data;
-          await offlineRepository.saveFullTenantState(activeTenantId,d);
+          // An older full read must not remove an order just received from another device.
+          await offlineRepository.saveFullTenantState(activeTenantId,
+            beforeRead === orderRevision ? d : {...d, orders:undefined});
+          lastFull = Date.now();
           await afterSnapshot();
           if (!active) return;
           d.orders=await offlineRepository.getOrders(activeTenantId) as Order[];
@@ -318,6 +357,8 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
       if (pollingInterval) return;
       console.log(`[Realtime] Fallback polling enabled (3.5s interval) for tenant: ${activeTenantId}`);
       pollingInterval = setInterval(async () => {
+        if (!navigator.onLine || document.hidden) return;
+        if (realtimeReady && lastFull && Date.now() - lastFull < 14000) return;
         if (hasPendingChangesRef.current || (Date.now() - lastSaveTimeRef.current < 2500)) {
           return;
         }
@@ -368,6 +409,11 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           try {
             const msg = JSON.parse(event.data);
             if (!active) return;
+            if (msg.type === "connection:ready") realtimeReady = true;
+            if (msg.slice === "orders" || msg.slice === "payments" || msg.type?.startsWith("order:") || msg.type === "payment:success") {
+              if (msg.tenantId === activeTenantId) void refreshOrders();
+              return;
+            }
             const planChanged = msg.type === "sync:updated" && msg.slice === "subscription";
             if (msg.type === "connection:ready" || (planChanged && msg.tenantId === activeTenantId)) {
               window.dispatchEvent(new CustomEvent("veggiepos_subscription_changed", {detail: {tenantId: activeTenantId}}));
@@ -396,11 +442,13 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
         };
 
         ws.onerror = (err) => {
+          realtimeReady = false;
           console.warn("[Realtime] WebSocket encountered connection error. Enabling polling fallback.", err);
           startPollingFallback();
         };
 
         ws.onclose = (event) => {
+          realtimeReady = false;
           if (pingInterval) {
             clearInterval(pingInterval);
             pingInterval = null;
@@ -442,6 +490,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
 
     return () => {
       active = false;
+      window.removeEventListener("veggiepos_realtime_event", markOrderChange);
       window.removeEventListener('veggiepos_retry_sync', requestSync);
       window.removeEventListener('online', requestSync);
       document.removeEventListener('visibilitychange', requestSync);

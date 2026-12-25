@@ -27,3 +27,21 @@ it('refreshes a current session on 401 and repeats the sync read only once',asyn
  expect((await ApiClient.getTenantSync('a')).success).toBe(true);
  expect(request.mock.calls.map(call=>call[0])).toEqual(['/api/sync?tenantId=a','/api/auth/session/current','/api/sync?tenantId=a']);
 });
+it('keeps an independent order read available during a stalled full sync',async()=>{
+ const pending=deferred();
+ const request=vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValueOnce(Response.json({success:true,initialized:true,data:{orders:[]}}));
+ vi.stubGlobal('fetch',request);
+ const full=ApiClient.getTenantSync('restaurant','session');
+ const orders=ApiClient.getTenantSync('restaurant','session','orders');
+ expect(ApiClient.getTenantSync('restaurant','session','orders')).toBe(orders);
+ expect(request.mock.calls[1][0]).toBe('/api/sync?tenantId=restaurant&scope=orders');
+ expect((await orders).data?.orders).toEqual([]);
+ pending.resolve(reply());await full;
+});
+it('reports temporary gateway downtime without expiring the session',async()=>{
+ ApiClient.setSessionId('still-signed-in');
+ vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(new Response('',{status:504})).mockResolvedValueOnce(reply()));
+ expect((await ApiClient.getTenantSync('shop')).error).toBe('SYNC_UNREACHABLE');
+ expect(ApiClient.getSessionId()).toBe('still-signed-in');
+ expect((await ApiClient.getTenantSync('shop')).success).toBe(true);
+});

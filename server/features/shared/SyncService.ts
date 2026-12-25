@@ -19,11 +19,18 @@ import { validateEntity,validateSettings,customerProfile } from './validation';
 export class SyncService {
   private db=Database.getInstance();
   constructor(private menuRepo:MenuRepository,private ingredientRepo:IngredientRepository,private recipeRepo:RecipeRepository,private staffRepo:StaffRepository,private orderRepo:OrderRepository,private customerRepo:CustomerRepository,private purchaseRepo:PurchaseRepository,private shiftRepo:ShiftRepository,private settingsRepo:SettingsRepository) {}
-  async getFullState(tenantId:string):Promise<any> {
-    await getSubscription(tenantId);
+  async getOrderState(tenantId:string) {
+    const [orders, service] = await Promise.all([
+      this.orderRepo.getAll(tenantId),
+      this.db.getObject<Record<string,any>>(tenantId,'order_service_state')
+    ]);
+    return (orders as any[] || []).map(order=>({...order,...(order.running ? {servedAt:order.running.batches.every((b:any)=>['Served','Cancelled'].includes(b.status))?order.running.batches.at(-1)?.servedAt:undefined} : ((service as any)?.[order.id] || {}))}));
+  }
+  async getFullState(tenantId:string, subscriptionChecked=false):Promise<any> {
+    if (!subscriptionChecked) await getSubscription(tenantId);
     const roster = this.staffRepo.getAll(tenantId);
-    const values=await Promise.all([this.menuRepo.getAll(tenantId),this.ingredientRepo.getAll(tenantId),this.recipeRepo.getAll(tenantId),roster,this.orderRepo.getAll(tenantId),this.customerRepo.getAll(tenantId),this.purchaseRepo.getAll(tenantId),roster.then(staff => this.shiftRepo.getDutyLogs(tenantId, staff || [])),this.settingsRepo.get(tenantId),this.db.getObject<Record<string,any>>(tenantId,'order_service_state')]);
-    values[4]=(values[4] as any[] || []).map(order=>({...order,...(order.running ? {servedAt:order.running.batches.every((b:any)=>['Served','Cancelled'].includes(b.status))?order.running.batches.at(-1)?.servedAt:undefined} : ((values[9] as any)?.[order.id] || {}))}));
+    const values=await Promise.all([this.menuRepo.getAll(tenantId),this.ingredientRepo.getAll(tenantId),this.recipeRepo.getAll(tenantId),roster,this.getOrderState(tenantId),this.customerRepo.getAll(tenantId),this.purchaseRepo.getAll(tenantId),roster.then(staff => this.shiftRepo.getDutyLogs(tenantId, staff || [])),this.settingsRepo.get(tenantId)]);
+
     const shortages=await stockShortages(tenantId);
     values[1]=(values[1] as any[] || []).map(ingredient=>({...ingredient,untrackedConsumption:shortages.find(s=>s.ingredientId===ingredient.id)?.quantity || 0}));
     return Object.fromEntries(['menuItems','ingredients','recipes','staffList','orders','customers','purchases','shifts','settings'].map((k,i)=>[k,values[i]]));
