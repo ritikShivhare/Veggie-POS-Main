@@ -89,6 +89,15 @@ describe('Running order and KOT transactions',()=>{
   const cooking=await service.batch(tenant,order.id,order.running!.batches[0].id,'Preparing',1,actor);
   const paid=await pay(cooking);expect(paid.order.total).toBe(105);
  });
+ it('accepts a second terminal’s stale Preparing after Ready without rolling back or advancing',async()=>{
+  const order=await create(),batch=order.running!.batches[0];
+  await service.batch(tenant,order.id,batch.id,'Preparing',1,actor);
+  const ready=await service.batch(tenant,order.id,batch.id,'Ready',2,actor);
+  const replay=await service.batch(tenant,order.id,batch.id,'Preparing',1,actor);
+  expect(replay.running!.batches[0]).toMatchObject({status:'Ready',version:3});
+  expect(replay.version).toBe(ready.version);
+  await expect(service.batch(tenant,order.id,batch.id,'Served',1,actor)).rejects.toThrow();
+ });
  it('keeps checkout approval valid across kitchen-only status changes',async()=>{
   const order=await create(),version=order.running!.billVersion;
   await service.batch(tenant,order.id,order.running!.batches[0].id,'Preparing',1,actor);

@@ -1,4 +1,4 @@
-import {batchProgress,projectAddon} from '../../../../../shared/runningOrder';
+import {batchProgress,projectAddon,kotReached} from '../../../../../shared/runningOrder';
 /**
  * Veggie POS - Tenant-Scoped Offline Repository
  * 
@@ -23,6 +23,8 @@ import {
   OutboxStatus
 } from "./types";
 import { getDeviceId, getBranchId } from "./deviceId";
+
+export const PAID_REVIEW = 'Server already paid. Local change saved for review. Do not collect again.';
 
 export class OfflineRepository {
   public db: VeggiePOSLocalDatabase;
@@ -145,6 +147,7 @@ export class OfflineRepository {
     // Replay outstanding commands over the last server snapshot. Acknowledging
     // Preparing must never undo a later Ready or Served on this terminal.
     return orders.map(order=>pending.filter(q=>q.entityId===order.id).reduce((current:any,q)=>{
+      if(current.paidAt && q.operationType!=='KOT_STATUS') return current;
       if(q.endpoint.endsWith('/add-items')) return projectAddon(current,{...q.payload,createdAt:q.createdAt});
       if(['conflict','validation_error'].includes(q.status)) return current;
       if(q.operationType==='SERVE') return {...current,servedAt:q.createdAt};
@@ -190,15 +193,60 @@ export class OfflineRepository {
     return this.db.orderItems.where("tenantId").equals(tenantId).toArray();
   }
 
-  public async saveOrders(tenantId:string,items:any[]):Promise<void> {
+  public async saveOrders(tenantId:string,items:any[],partial=false):Promise<void> {
     await this.db.transaction("rw",[this.db.orders,this.db.orderItems,this.db.outbox],async()=>{
       const queued=(await this.getAllOutbox(tenantId)).filter(q=>!["SYNCED","completed"].includes(q.status) && ["order","payment"].includes(q.entityType));
-      const pendingIds=new Set(queued.map(q=>q.entityId));
-      const pending=(await this.db.orders.where("tenantId").equals(tenantId).toArray()).filter(o=>pendingIds.has(o.id));
-      const merged=[...items.filter(i=>!pendingIds.has(i.id)),...pending];
+      const local = await this.db.orders.where("tenantId").equals(tenantId).toArray();
+      const previous = new Map(local.map(o => [o.id, o]));
+      const merged = new Map<string, any>();
+      const byOrder = new Map<string,OfflineOutboxItem[]>();
+      for (const q of queued) {
+        const list = byOrder.get(q.entityId) || [];
+        list.push(q);
+        byOrder.set(q.entityId,list);
+      }
+      for (const old of local) if (partial || byOrder.has(old.id)) merged.set(old.id, old);
+      for (const snapshot of items) {
+        if (snapshot.tenantId && snapshot.tenantId !== tenantId) throw new Error("Tenant boundary mismatch.");
+        const old = previous.get(snapshot.id);
+        const paid = snapshot.status === "Completed" && Boolean(snapshot.paidAt);
+        if (old?.paidAt && !paid) {
+          merged.set(snapshot.id, old);
+          continue;
+        }
+        if (old && (!paid || old.paidAt) && old.version > snapshot.version) {
+          merged.set(snapshot.id, old);
+          continue;
+        }
+        const commands = byOrder.get(snapshot.id) || [];
+        // Non-batch legacy edits can be optimistic writes to the base row.
+        let preserve = false;
+        for (const q of commands) {
+          if (q.operationType === 'KOT_STATUS' && q.entityType === 'order' && q.method === 'POST') {
+            const batch = snapshot.running?.batches?.find((b:any) =>
+              q.endpoint === '/api/orders/'+encodeURIComponent(snapshot.id)+'/kot/'+encodeURIComponent(b.id)+'/status');
+            if (snapshot.status !== 'Cancelled' && batch && kotReached(batch.status, q.payload?.status)) {
+              await this.db.outbox.update([tenantId,q.id] as any, {
+                status:'SYNCED', lastError:undefined, updatedAt:new Date().toISOString()
+              });
+            }
+          } else if (paid && (q.entityType === 'payment' || q.endpoint.endsWith('/add-items'))) {
+            // A receipt proves settlement, not which terminal collected the money.
+            // Keep the original payload and key for explicit financial review.
+            if (q.lastError !== PAID_REVIEW) {
+              await this.db.outbox.update([tenantId,q.id] as any, {status:'conflict',lastError:PAID_REVIEW});
+            }
+          } else if (!q.endpoint.endsWith('/add-items')) preserve = true;
+        }
+        if (paid || !preserve || !old) merged.set(snapshot.id, snapshot);
+      }
+      if (partial) {
+        for (const item of items) await this.putOrder(tenantId,merged.get(item.id));
+        return;
+      }
       await this.db.orders.where("tenantId").equals(tenantId).delete();
       await this.db.orderItems.where("tenantId").equals(tenantId).delete();
-      for (const order of merged) await this.putOrder(tenantId,order);
+      for (const order of merged.values()) await this.putOrder(tenantId,order);
     });
   }
 
@@ -504,6 +552,7 @@ export class OfflineRepository {
   public async retryOperation(tenantId:string,id:string,payload?:any):Promise<void> {
     const item=await this.db.outbox.get([tenantId,id] as any);if(!item) throw new Error("Operation not found.");
     if (item.status === "SYNCED" || item.status === "completed") throw new Error("Already synchronized operations cannot be retried.");
+    if (item.lastError === PAID_REVIEW) throw new Error(PAID_REVIEW);
     const changed = payload !== undefined && JSON.stringify(payload) !== JSON.stringify(item.payload);
     if (changed) {
       // Compatibility recovery for legacy Kitchen "Completed" clears that the
@@ -580,6 +629,8 @@ export class OfflineRepository {
       switch (entityType) {
         case "order": {
           const existing = await this.db.orders.get([tenantId,entityId] as any);
+          if (existing?.paidAt && (!canonicalData.paidAt || existing.version > canonicalData.version)) break;
+          if (existing && existing.version > canonicalData.version && !canonicalData.paidAt) break;
           if (existing) {
             await this.db.orders.update([tenantId,entityId] as any, {
               ...existing,
@@ -735,7 +786,7 @@ export class OfflineRepository {
     delayMs?: number
   ): Promise<void> {
     const existing = await this.getOutboxItem(id);
-    if (!existing) return;
+    if (!existing || existing.status==='SYNCED' || existing.lastError===PAID_REVIEW) return;
 
     const newRetryCount = (existing.retryCount || 0) + 1;
     let nextRetryAt: number;

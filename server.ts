@@ -51,6 +51,8 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(",").map(normalizeOrigin).filter(Boolean)
   : [];
 
+allowedOrigins.push("https://app.aatmyampos.in", "https://aatmyam-marketing-preview.onrender.com");
+
 const isProductionEnv =
   (process.env.NODE_ENV || "").trim().toLowerCase() === "production" ||
   (process.env.APP_ENV || "").trim().toLowerCase() === "production";

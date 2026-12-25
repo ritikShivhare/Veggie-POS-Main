@@ -48,3 +48,11 @@ export function projectAddon(order:Order, payload:{operationId:string;items:Orde
  const totals=runningTotals(subtotal,running.gstRate);
  return {...order,items:[...order.items,...items],subtotal,tax:totals.tax,total:totals.total,status:'Pending',servedAt:undefined,version:(order.version || 1)+1,running:{...running,billVersion:(running.billVersion ?? order.version ?? 1)+1,batches:[...running.batches,{id:payload.operationId,number:running.batches.length+1,items,status:'Pending',createdAt:payload.createdAt || order.date,createdBy:order.cashierId,version:1}]}};
 }
+
+// Only monotonic kitchen milestones can acknowledge older commands.
+// Cancellation, payment and unrelated batches never imply a kitchen transition.
+export function kotReached(actual: string, requested: string): boolean {
+  const steps = ['Pending', 'Preparing', 'Ready', 'Served'];
+  const target = steps.indexOf(requested);
+  return target > 0 && steps.indexOf(actual) >= target;
+}

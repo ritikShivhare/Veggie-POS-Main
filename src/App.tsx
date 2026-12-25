@@ -458,7 +458,6 @@ function AppContent() {
             <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight font-display">
               {activeTab === "saas-admin" && "SaaS Multi-Tenant Control Panel"}
               {activeTab === "dashboard" && "Operations Center"}
-              <SyncQueueStatus tenantId={activeTenant.tenantId} />
           {activeTab === "billing" && "Order Entry Desk"}
               {activeTab === "kds" && "Kitchen Assembly Line"}
               {activeTab === "crm" && "Customer Relations (CRM)"}
@@ -513,6 +512,7 @@ function AppContent() {
             )}
           </div>
         </header>
+        <SyncQueueStatus key={activeTenant.tenantId} tenantId={activeTenant.tenantId} />
 
         <div className="flex-1 overflow-hidden relative">
           {isInitialSyncLoading && (

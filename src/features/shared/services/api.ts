@@ -105,6 +105,20 @@ export class ApiClient {
     if(this.inMemorySessionId) headers.set("x-session-id",this.inMemorySessionId);
     return fetch(input,{...init,headers,credentials:"include"});
   }
+  // Validate and extend the existing HttpOnly session. Never switch accounts
+  // or reuse an expired/revoked session to replay queued commands.
+  public static async refreshSyncSession(tenantId:string, sessionId:string | null, request:typeof fetch = fetch) {
+    if (!sessionId || sessionId !== this.inMemorySessionId) return false;
+    const response = await request('/api/auth/session/current', {
+      credentials:'include', cache:'no-store', signal:AbortSignal.timeout(8000),
+      headers:this.getHeaders(tenantId,sessionId)
+    });
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result.success === true && result.session?.tenantId === tenantId &&
+      result.session.sessionId === sessionId && this.inMemorySessionId === sessionId;
+  }
+
   public static generateIdempotencyKey(prefix: string = "ik"): string {
     const random = Math.random().toString(36).substring(2, 10);
     return `${prefix}_${Date.now()}_${random}`;
@@ -194,11 +208,15 @@ export class ApiClient {
 
   private static async fetchTenantSync(tenantId: string, sessionId?: string): Promise<SyncResponse> {
     try {
-      const response = await fetch(`/api/sync?tenantId=${encodeURIComponent(tenantId)}`, {
+      const read = () => fetch(`/api/sync?tenantId=${encodeURIComponent(tenantId)}`, {
         signal: AbortSignal.timeout(30000),
         headers: this.getHeaders(tenantId, sessionId),
         credentials: "include"
       });
+      let response = await read();
+      if (response.status === 401 && await this.refreshSyncSession(tenantId,sessionId || null)) {
+        response = await read();
+      }
       if (!response.ok) {
         if (response.status === 401) {
           if (typeof window !== "undefined") {

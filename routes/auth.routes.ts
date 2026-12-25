@@ -801,6 +801,7 @@ router.post("/auth/validate", async (req, res) => {
 
 // Securely retrieve and restore active user session from HttpOnly cookie on application launch
 router.get("/auth/session/current", async (req, res) => {
+  res.set("Cache-Control","private, no-store");
   const sessionId =
     (req.cookies?.[SESSION_COOKIE_NAME] as string) ||
     (req.headers["x-session-id"] as string) ||

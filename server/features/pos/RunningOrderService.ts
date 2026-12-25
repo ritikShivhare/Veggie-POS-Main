@@ -1,3 +1,4 @@
+import {kotReached} from '../../../shared/runningOrder';
 import crypto from 'node:crypto';
 import {isCurrency} from '../../../shared/decimal';
 import {recordStockIssues} from '../inventory/InventoryAccounting';
@@ -72,7 +73,7 @@ export class RunningOrderService {
    if(order.status==='Cancelled')throw fail('ORDER_CANCELLED','This bill was cancelled.');
    const state=await stateFor(tenant,order),batch=state.batches.find(b=>b.id===batchId);
    if(!batch)throw new NotFoundError('KOT batch not found.');
-   if(batch.status===status)return order;
+   if(kotReached(batch.status,status))return order;
    if(batch.version!==version)throw new OptimisticLockConflictError('KOT changed. Refresh the kitchen screen.');
    if(!({Pending:'Preparing',Preparing:'Ready',Ready:'Served'} as any)[batch.status] || ({Pending:'Preparing',Preparing:'Ready',Ready:'Served'} as any)[batch.status]!==status)throw fail('INVALID_STATUS_TRANSITION','Move this KOT through Preparing, Ready and Served.');
    batch.status=status as any;batch.version++;if(status==='Served')batch.servedAt=new Date().toISOString();

@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import {posDestination, POS_ORIGIN} from './posRouting';
+import {localDb} from './features/shared/services/offline/database';
 import App from './App.tsx';
 import { ErrorBoundary } from './features/shared/components/ErrorBoundary.tsx';
 import { ApiClient } from './features/shared/services/api.ts';
@@ -167,13 +169,26 @@ window.addEventListener("unhandledrejection", (event) => {
   }).catch(err => console.error("Failed to report global promise rejection:", err));
 });
 
-createRoot(document.getElementById('root')!).render(
+async function mountTerminal() {
+  const url = new URL(window.location.href);
+  const target = await posDestination(url, navigator.onLine, async () =>
+    Boolean(await localDb.outbox.filter(q => !['SYNCED','completed'].includes(q.status)).first()));
+  if (target) {
+    window.location.replace(target);
+    return;
+  }
+  if (url.origin === POS_ORIGIN && url.pathname === '/' && !url.hash && !url.search) {
+    window.history.replaceState(null,'','/login');
+  }
+  createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
   </StrictMode>,
-);
+  );
+}
+void mountTerminal();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(error=>console.warn('Offline app shell unavailable:',error));});

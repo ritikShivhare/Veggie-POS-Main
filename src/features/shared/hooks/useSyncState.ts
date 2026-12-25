@@ -180,7 +180,15 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
       return;
     }
     let active = true;
-    offlineRepository.resumeAuthOperations(activeTenantId).then(()=>OutboxProcessor.triggerDrain(activeTenantId)).catch(console.warn);
+    let resumed = false;
+    const afterSnapshot = async () => {
+      if (!active) return;
+      if (!resumed) {
+        await offlineRepository.resumeAuthOperations(activeTenantId);
+        resumed = true;
+        if (active) void OutboxProcessor.triggerDrain(activeTenantId).catch(console.warn);
+      }
+    };
     isLoadedRef.current = false;
     setIsTenantDataReady(false);
 
@@ -208,6 +216,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
         if (json.success && json.initialized && json.data) {
           const d = json.data;
           await offlineRepository.saveFullTenantState(activeTenantId,d);
+          await afterSnapshot();
           if (!active) return;
           d.orders=await offlineRepository.getOrders(activeTenantId) as Order[];
           if (d.shifts) d.shifts=await offlineRepository.getShifts(activeTenantId);
@@ -257,6 +266,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
         if (json.success && json.initialized && json.data) {
           const d = json.data;
           await offlineRepository.saveFullTenantState(activeTenantId,d);
+          await afterSnapshot();
           if (!active) return;
           d.orders=await offlineRepository.getOrders(activeTenantId) as Order[];
           if (d.shifts) d.shifts=await offlineRepository.getShifts(activeTenantId);
@@ -410,6 +420,12 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
       }
     };
 
+    const requestSync = () => {
+      if (document.visibilityState !== 'hidden') void fetchSyncUpdates();
+    };
+    window.addEventListener('veggiepos_retry_sync', requestSync);
+    window.addEventListener('online', requestSync);
+    document.addEventListener('visibilitychange', requestSync);
     // Execute Initial Load
     fetchSync().then(() => {
       if (active) {
@@ -420,6 +436,9 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
 
     return () => {
       active = false;
+      window.removeEventListener('veggiepos_retry_sync', requestSync);
+      window.removeEventListener('online', requestSync);
+      document.removeEventListener('visibilitychange', requestSync);
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;

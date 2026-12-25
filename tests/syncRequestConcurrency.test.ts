@@ -18,3 +18,12 @@ it('releases a failed read and retries without extending the 30-second deadline'
  const fetch=vi.fn().mockRejectedValueOnce(new DOMException('signal timed out','TimeoutError')).mockResolvedValueOnce(reply());vi.stubGlobal('fetch',fetch);const warn=vi.spyOn(console,'error').mockImplementation(()=>{});
  expect((await ApiClient.getTenantSync('tenant-a','session-a')).success).toBe(false);expect((await ApiClient.getTenantSync('tenant-a','session-a')).success).toBe(true);expect(fetch).toHaveBeenCalledTimes(2);expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);warn.mockRestore();
 });
+it('refreshes a current session on 401 and repeats the sync read only once',async()=>{
+ ApiClient.setSessionId('active');
+ const request=vi.fn().mockResolvedValueOnce(Response.json({},{status:401}))
+  .mockResolvedValueOnce(Response.json({success:true,session:{sessionId:'active',tenantId:'a'}}))
+  .mockResolvedValueOnce(reply());
+ vi.stubGlobal('fetch',request);
+ expect((await ApiClient.getTenantSync('a')).success).toBe(true);
+ expect(request.mock.calls.map(call=>call[0])).toEqual(['/api/sync?tenantId=a','/api/auth/session/current','/api/sync?tenantId=a']);
+});

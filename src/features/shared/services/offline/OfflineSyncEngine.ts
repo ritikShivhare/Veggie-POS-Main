@@ -160,7 +160,8 @@ export class OfflineSyncEngine {
         }
 
         const queue = await repo.getAllOutbox(effectiveTenantId);
-        if (item.entityType === "shift" && !queue.some(q => q.id === item.id)) continue;
+        const current = queue.find(q => q.id === item.id);
+        if (!current || !['pending','failed','syncing'].includes(current.status)) continue;
         const dependencies=queue.filter(q=>q.id!==item.id && q.entityId===item.entityId && q.clientTimestamp<=item.clientTimestamp && !["SYNCED","completed"].includes(q.status));
         if (dependencies.length) {
           // Preserve FIFO for this entity and explain why this operation is held.
@@ -252,7 +253,17 @@ export class OfflineSyncEngine {
     const repo = options?.repository || this.repository || offlineRepository;
 
     // Mark operation syncing in local IndexedDB
-    await repo.updateOutboxStatus(item.id, "syncing");
+    // A concurrent snapshot may have acknowledged a KOT or locked an
+    // already-paid receipt since this run loaded its list.
+    const claimed = await repo.db.transaction('rw',repo.db.outbox,async()=>{
+      const key = [item.tenantId,item.id] as any;
+      const live = await repo.db.outbox.get(key);
+      if (!live || !['pending','failed','syncing'].includes(live.status) ||
+          live.idempotencyKey !== item.idempotencyKey) return false;
+      await repo.db.outbox.update(key,{status:'syncing',updatedAt:new Date().toISOString()});
+      return true;
+    });
+    if (!claimed) return 'CONFLICT';
 
     try {
       const sessionId = ApiClient.getSessionId();
@@ -284,13 +295,18 @@ export class OfflineSyncEngine {
 
       let res: Response;
       try {
-        res = await fetchFunc(targetUrl, {
+        const send = () => fetchFunc(targetUrl, {
           method: item.method,
           headers,
           credentials: "include",
           body: item.payload ? JSON.stringify(item.payload) : undefined,
           signal: controller?.signal
         });
+        res = await send();
+        if (res.status === 401 && sessionId && !options?.baseUrl &&
+            await ApiClient.refreshSyncSession(item.tenantId,sessionId,fetchFunc)) {
+          res = await send(); // identical body and idempotency key, one retry only
+        }
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
       }
@@ -373,6 +389,19 @@ export class OfflineSyncEngine {
       // --- 409 Conflict ---
       if (res.status === 409 || resJson?.error === "OPTIMISTIC_LOCK_CONFLICT") {
         console.warn(`[OfflineSyncEngine] 409 Conflict on operation [${item.id}]: ${errorMsg}`);
+        if (item.operationType === 'KOT_STATUS' && !options?.baseUrl) {
+          const response = await fetchFunc('/api/orders/'+encodeURIComponent(item.entityId), {
+            credentials:'include', cache:'no-store', signal:AbortSignal.timeout(8000),
+            headers:ApiClient.getSessionId() ? {'x-session-id':ApiClient.getSessionId()!, 'x-tenant-id':item.tenantId} : {'x-tenant-id':item.tenantId}
+          });
+          const fresh = response.ok ? await response.json() : null;
+          if (fresh?.success && fresh.data?.id === item.entityId && fresh.data.running?.batches &&
+              (!fresh.data.tenantId || fresh.data.tenantId === item.tenantId)) {
+            await repo.saveOrders(item.tenantId,[fresh.data],true);
+            this.dispatchCustomEvent('veggiepos_realtime_event', {tenantId:item.tenantId,entityType:'order'});
+            if ((await repo.getAllOutbox(item.tenantId)).some(q=>q.id===item.id && q.status==='SYNCED')) return 'SYNCED';
+          }
+        }
         // Mark as conflict, NEVER delete, pause automatic replay for this entity
         await repo.recordOutboxFailure(item.id, errorMsg, "conflict", 60000);
         

@@ -77,3 +77,85 @@ it('queues legacy service at the version after both kitchen transitions and neve
  expect(bill.servedAt).toBeTruthy();
  expect(bill.paidAt).toBeUndefined();
 });
+
+import {ApiClient} from '../src/features/shared/services/api';
+import {posDestination,LEGACY_HOST} from '../src/posRouting';
+
+const readySnapshot=()=>({...order,version:3,status:'Ready',running:{...order.running,
+ batches:[{...order.running.batches[0],status:'Ready',version:3}]}});
+const paidSnapshot=()=>({...readySnapshot(),status:'Completed',paidAt:new Date().toISOString(),paymentMethod:'Cash',version:4});
+
+it('repairs an old mobile queue after another terminal prepared and paid',async()=>{
+ const first=await repo.recordKitchen('a','order','initial','Preparing',1);
+ await repo.recordKitchen('a','order','initial','Ready',2);
+ await repo.recordOutboxFailure(first.id,'stale','conflict');
+ await repo.saveOrders('a',[paidSnapshot()]);
+ expect((await repo.getAllOutbox('a')).map(q=>q.status)).toEqual(['SYNCED','SYNCED']);
+ await repo.saveOrders('a',[order]);
+ expect((await repo.getOrders('a'))[0]).toMatchObject({status:'Completed',paymentMethod:'Cash'});
+});
+
+it('resolves a 409 only from the matching server KOT and preserves unrelated orders',async()=>{
+ await repo.putOrder('a',{...order,id:'other'});
+ await repo.recordKitchen('a','order','initial','Preparing',1);
+ const fetchFn=vi.fn().mockResolvedValueOnce(Response.json({success:false},{status:409}))
+   .mockResolvedValueOnce(Response.json({success:true,data:readySnapshot()}));
+ const result=await OfflineSyncEngine.syncNow('a',{repository:repo,fetchFn});
+ expect(result.synced).toBe(1);
+ expect(fetchFn.mock.calls[1][0]).toBe('/api/orders/order');
+ expect(await repo.getOrders('a')).toHaveLength(2);
+ expect((await repo.getOrders('a')).find(o=>o.id==='order')?.status).toBe('Ready');
+});
+
+it('never treats a paid order as proof of kitchen work or a second cash receipt',async()=>{
+ const kot=await repo.recordKitchen('a','order','initial','Preparing',1);
+ await repo.recordOutboxFailure(kot.id,'stale','conflict');
+ const payment=await repo.recordPaymentOffline('a','order',{status:'Completed',paymentMethod:'Cash'});
+ await repo.saveOrders('a',[{...paidSnapshot(),running:order.running}]);
+ expect((await repo.getOrders('a'))[0].status).toBe('Completed');
+ expect((await repo.getAllOutbox('a')).find(q=>q.id===kot.id)?.status).toBe('conflict');
+ await repo.saveOrders('a',[paidSnapshot()]);
+ const request=vi.fn();
+ await OfflineSyncEngine.syncNow('a',{repository:repo,fetchFn:request});
+ expect(request).not.toHaveBeenCalled();
+ expect((await repo.getAllOutbox('a')).find(q=>q.id===payment.id)).toMatchObject({status:'conflict',payload:payment.payload});
+ await expect(repo.retryOperation('a',payment.id)).rejects.toThrow('already paid');
+});
+
+it('retains a new offline order and add-on while showing the verified paid total',async()=>{
+ const addon=await repo.recordAddonOffline('a',order.id,'extra',[item],1);
+ await repo.recordOrderOffline('a',{...order,id:'local-only'});
+ await repo.saveOrders('a',[paidSnapshot()]);
+ const rows=await repo.getOrders('a');
+ expect(rows.find(o=>o.id==='order')).toMatchObject({status:'Completed',total:105});
+ expect(rows.some(o=>o.id==='local-only')).toBe(true);
+ expect((await repo.getAllOutbox('a')).find(q=>q.id===addon.id)).toMatchObject({status:'conflict',payload:addon.payload});
+});
+
+it.each(['a','b'])('401 retries once with the same key only for the same session and store %s',async tenantId=>{
+ ApiClient.setSessionId('active');
+ try {
+  await repo.recordKitchen('a','order','initial','Preparing',1);
+  const fetchFn=vi.fn().mockResolvedValueOnce(Response.json({success:false},{status:401}))
+   .mockResolvedValueOnce(Response.json({success:true,session:{tenantId,sessionId:'active'}}))
+   .mockResolvedValueOnce(Response.json({success:true,data:readySnapshot()}));
+  const result=await OfflineSyncEngine.syncNow('a',{repository:repo,fetchFn});
+  expect(fetchFn.mock.calls[1][0]).toBe('/api/auth/session/current');
+  if(tenantId==='a'){
+   expect(result.synced).toBe(1);
+   expect(fetchFn.mock.calls[2][1].headers['Idempotency-Key']).toBe(fetchFn.mock.calls[0][1].headers['Idempotency-Key']);
+  } else {
+   expect(fetchFn).toHaveBeenCalledTimes(2);
+   expect((await repo.getAllOutbox('a'))[0].status).toBe('auth_error');
+  }
+ } finally {ApiClient.setSessionId(null);}
+});
+
+it('only switches a legacy device after a successful empty queue check',async()=>{
+ const url=new URL('https://'+LEGACY_HOST+'/login?tenant=demo');
+ expect(await posDestination(url,true,async()=>true)).toBeUndefined();
+ expect(await posDestination(url,false,async()=>false)).toBeUndefined();
+ expect(await posDestination(url,true,async()=>{throw Error('unavailable')})).toBeUndefined();
+ expect(await posDestination(url,true,async()=>false)).toBe('https://app.aatmyampos.in/login?tenant=demo');
+ expect(await posDestination(new URL('/login?token=private',url),true,async()=>false)).toBeUndefined();
+});
