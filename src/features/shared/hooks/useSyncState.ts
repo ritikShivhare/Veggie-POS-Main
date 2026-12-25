@@ -367,6 +367,12 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
         ws.onmessage = (event) => {
           try {
             const msg = JSON.parse(event.data);
+            if (!active) return;
+            const planChanged = msg.type === "sync:updated" && msg.slice === "subscription";
+            if (msg.type === "connection:ready" || (planChanged && msg.tenantId === activeTenantId)) {
+              window.dispatchEvent(new CustomEvent("veggiepos_subscription_changed", {detail: {tenantId: activeTenantId}}));
+            }
+            if (planChanged) return;
             if (msg.type === "pong" || msg.type === "connection:ready") {
               return;
             }

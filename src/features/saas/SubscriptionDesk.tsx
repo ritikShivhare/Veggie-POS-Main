@@ -213,6 +213,8 @@ export function SubscriptionDesk({ tenants, session, loading, refresh, error }: 
               {rows.slice(index * 10, index * 10 + 10).map((t) => {
                 const s = t.subscription,
                   label = status(t);
+                const expiry = s?.plan === 'free' ? s.expiredAt : s?.trialEndsAt || s?.paidUntil;
+                const remaining = Math.ceil((Date.parse(expiry || '') - Date.now()) / dayMs);
                 return (
                   <tr key={t.tenantId} className="border-t border-slate-100 hover:bg-slate-50">
                     <td className="max-w-64 p-4">{title(t)}</td>
@@ -240,7 +242,12 @@ export function SubscriptionDesk({ tenants, session, loading, refresh, error }: 
                       </span>
                     </td>
                     <td className="p-4">
-                      {s ? fmt(lastDay(s.trialEndsAt || s.expiredAt || s.paidUntil)) : '—'}
+                      {expiry ? fmt(lastDay(expiry)) : '—'}
+                      {remaining > 0 && (
+                        <p className="text-xs font-medium text-emerald-700">
+                          {remaining} {remaining === 1 ? 'day' : 'days'} remaining
+                        </p>
+                      )}
                     </td>
                     <td className="p-4">
                       <div className="flex gap-2">
@@ -411,14 +418,16 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
     [busy, setBusy] = useState(false),
     [error, fail] = useState('');
   const free = plan === 'free';
+  const [datesEdited, setDatesEdited] = useState(false);
   const selectPlan = (p: PlanId, asTrial = false) => {
     choose(p);
     setTrial(asTrial);
     setManual(false);
     setAmount('');
     setRef('');
-    start(today);
     fail('');
+    if (datesEdited) return;
+    start(today);
     end(
       asTrial || (p === sub.plan && !sub.trialEndsAt && currentEnd >= today)
         ? currentEnd
@@ -426,6 +435,7 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
     );
   };
   function extend(n: number) {
+    setDatesEdited(true);
     const anchor =
       (trial || (plan === sub.plan && !sub.trialEndsAt)) && currentEnd >= from
         ? dayStart(currentEnd)
@@ -456,7 +466,7 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
       reason: reason.trim(),
       plan,
       trial: !schedule && trial,
-      from: schedule ? '' : from,
+      from: schedule ? '' : free ? today : from,
       until: free || schedule ? '' : until,
       cancelSchedule: Boolean(schedule),
       payment: manual ? { method, amount: Number(amount), reference: reference.trim() } : undefined,
@@ -596,7 +606,7 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
                       value={from}
                       disabled={trial}
                       min={today}
-                      onChange={(e) => start(e.target.value)}
+                      onChange={(e) => {setDatesEdited(true); start(e.target.value);}}
                     />
                   </label>
                   <label className="min-w-0">
@@ -606,7 +616,7 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
                       className={field}
                       value={until}
                       min={from}
-                      onChange={(e) => end(e.target.value)}
+                      onChange={(e) => {setDatesEdited(true); end(e.target.value);}}
                     />
                   </label>
                 </div>

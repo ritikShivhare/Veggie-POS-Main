@@ -1,4 +1,5 @@
 import {isDeepStrictEqual} from 'node:util';
+import {realtimeService} from '../shared/RealtimeService';
 import crypto from 'node:crypto';
 import {Database} from '../shared/database';
 import type {TenantSubscription} from '../shared/subscription';
@@ -14,6 +15,7 @@ export function getPlanLimits(sub:TenantSubscription) {
 }
 export async function saveSubscription(tenantId:string,sub:TenantSubscription):Promise<void> {
   await db().saveObject(tenantId,'subscription_v1',sub);
+  realtimeService.broadcastSyncUpdate(tenantId,'subscription');
 }
 export async function freezeToFree(tenantId:string,sub:TenantSubscription,deadline:number,trial=false):Promise<TenantSubscription> {
   const orders=await db().getSlice<any>(tenantId,'orders') || [];
@@ -34,13 +36,13 @@ export async function freezeToFree(tenantId:string,sub:TenantSubscription,deadli
     frozenAt:iso(deadline),ingredients:await db().getSlice(tenantId,'ingredients'),recipes:await db().getSlice(tenantId,'recipes')
   });
   return {...sub,plan:'free',lastPaidPlan:sub.plan==='free'?sub.lastPaidPlan:sub.plan,status:'active',isReadOnly:false,inventoryFrozen:true,trialEndsAt:undefined,
-    cycleStart:iso(deadline),cycleEnd:iso(deadline+CYCLE),frozenKots,staffSelectionRequired:excess || sub.staffSelectionRequired};
+    accessStartedAt:undefined,cycleStart:iso(deadline),cycleEnd:iso(deadline+CYCLE),frozenKots,staffSelectionRequired:excess || sub.staffSelectionRequired};
 }
 export function applyTerm(sub:TenantSubscription,plan:'pro'|'enterprise',start:number,end:number):TenantSubscription {
   const renew=sub.plan===plan && !sub.trialEndsAt && Date.parse(sub.paidUntil || '')>=start;
   return {...sub,plan,status:'active',isReadOnly:false,inventoryFrozen:false,scheduledPlan:undefined,
     expiredAt:undefined,trialEndsAt:undefined,paidUntil:iso(end),lastPaidPlan:plan,
-    cycleStart:renew?sub.cycleStart:iso(start),cycleEnd:renew?sub.cycleEnd:iso(start+CYCLE)};
+    accessStartedAt:renew?sub.accessStartedAt:iso(start),cycleStart:renew?sub.cycleStart:iso(start),cycleEnd:renew?sub.cycleEnd:iso(start+CYCLE)};
 }
 
 export async function getSubscription(tenantId:string):Promise<TenantSubscription> {
@@ -121,7 +123,7 @@ export async function activatePaidPlan(tenantId:string,plan:'pro'|'enterprise',p
   const same=(sub.lastPaidPlan || sub.plan)===plan;
   const start=same && previous && at<=previous+DAY?previous:at;
   await saveSubscription(tenantId,{...sub,plan,status:'active',isReadOnly:false,inventoryFrozen:false,trialEndsAt:undefined,
-    expiredAt:undefined,scheduledPlan:sub.scheduledPlan?{...sub.scheduledPlan,blocked:true}:undefined,paidUntil:iso(start+CYCLE),lastPaidPlan:plan,cycleStart:iso(start>at?Date.parse(sub.cycleStart):start),cycleEnd:iso(start>at?Date.parse(sub.cycleEnd):start+CYCLE)});
+    expiredAt:undefined,scheduledPlan:sub.scheduledPlan?{...sub.scheduledPlan,blocked:true}:undefined,accessStartedAt:start>at && sub.plan===plan && !sub.trialEndsAt?sub.accessStartedAt:iso(Math.min(start,at)),paidUntil:iso(start+CYCLE),lastPaidPlan:plan,cycleStart:iso(start>at?Date.parse(sub.cycleStart):start),cycleEnd:iso(start>at?Date.parse(sub.cycleEnd):start+CYCLE)});
   await db().saveObject(tenantId,`paid_activation:${paymentId}`,{plan,paidAt});
  });
 }
@@ -168,7 +170,7 @@ export async function startTrial(tenantId:string) {
   if(sub.financialReview) throw entitlementError('FINANCIAL_REVIEW','Resolve Financial Review before starting a trial.');
   if(sub.trialUsed || sub.plan!=='free') return sub;
   if(decision!=='eligible') {const next={...sub,trialUsed:true,reviewRequired:decision==='review'};await saveSubscription(tenantId,next);return next;}
-  const now=Date.now(),next={...sub,plan:'pro' as const,trialUsed:true,trialEndsAt:iso(now+14*DAY),cycleStart:iso(now),cycleEnd:iso(now+14*DAY),inventoryFrozen:false};
+  const now=Date.now(),next={...sub,plan:'pro' as const,trialUsed:true,accessStartedAt:iso(now),trialEndsAt:iso(now+14*DAY),cycleStart:iso(now),cycleEnd:iso(now+14*DAY),inventoryFrozen:false};
   await saveSubscription(tenantId,next);return next;
  });
 }
@@ -200,7 +202,7 @@ export async function resolveSubscriptionReview(tenantId:string,kind:'trial'|'fi
   } else if(kind==='trial') {
    if(sub.financialReview) throw entitlementError('FINANCIAL_REVIEW','Resolve Financial Review before approving a trial.');
    if(!sub.reviewRequired || sub.plan!=='free' || sub.trialEndsAt) throw Object.assign(new Error('No trial review is pending.'),{status:409});
-   const now=Date.now();await saveSubscription(tenantId,{...sub,reviewRequired:false,trialUsed:true,plan:'pro',inventoryFrozen:false,trialEndsAt:iso(now+14*DAY),cycleStart:iso(now),cycleEnd:iso(now+14*DAY)});
+   const now=Date.now();await saveSubscription(tenantId,{...sub,reviewRequired:false,trialUsed:true,plan:'pro',inventoryFrozen:false,accessStartedAt:iso(now),trialEndsAt:iso(now+14*DAY),cycleStart:iso(now),cycleEnd:iso(now+14*DAY)});
   } else throw Object.assign(new Error('Invalid review type.'),{status:400});
   const log=await db().getObject<any[]>(tenantId,'subscription_review_audit') || [];
   await db().saveObject(tenantId,'subscription_review_audit',[...log,{kind,reason:reason.trim(),actor,at:new Date().toISOString()}]);

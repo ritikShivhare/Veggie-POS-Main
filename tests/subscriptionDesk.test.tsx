@@ -60,6 +60,10 @@ it('filters restaurants, reviews a term and records a manual receipt only after 
     expect(host.querySelectorAll('tbody tr')).toHaveLength(1);
     await click(button('Update'));
     await click(host.querySelectorAll<HTMLInputElement>('input[name=plan]')[1]);
+    await click(button("+7 days"));
+    await click(host.querySelectorAll<HTMLInputElement>("input[name=plan]")[2]);
+    expect(host.querySelectorAll<HTMLInputElement>("input[type=date]")[1].value).toBe(indiaDay(dayStart(indiaDay()) + 6 * dayMs));
+    await click(host.querySelectorAll<HTMLInputElement>("input[name=plan]")[1]);
     for (const n of [7, 15, 30, 90, 365]) {
       await click(button('+' + n + ' days'));
       expect(host.querySelectorAll<HTMLInputElement>('input[type=date]')[1].value).toBe(

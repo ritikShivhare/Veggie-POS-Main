@@ -5,6 +5,7 @@ export interface TenantSubscription {
   plan:PlanId;
   status:'active'|'past_due'|'unpaid'|'canceled'|'read-only';
   isReadOnly:boolean;
+  accessStartedAt?:string;
   cycleStart?:string;
   cycleEnd?:string;
   paidUntil?:string;

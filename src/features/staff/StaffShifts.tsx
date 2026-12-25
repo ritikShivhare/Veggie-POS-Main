@@ -1,3 +1,4 @@
+import { useLiveSubscription } from "../shared/hooks/useLiveSubscription";
 import { closeDutyShift } from "./closeDutyShift";
 import { offlineRepository } from "../shared/services/offline";
 import { isActiveStaff } from "../shared/staffStatus";
@@ -31,8 +32,7 @@ export default function StaffShifts({
 }: StaffShiftsProps) {
   const isOwner = currentStaff.role === "Owner";
   const isManagerOrOwner = isOwner || currentStaff.role === "Manager";
-  const [billingPlan,setBillingPlan]=useState<any>(null);
-  useEffect(()=>{if(!activeTenant?.tenantId)return;let active=true;fetch(`/api/billing/subscription?tenantId=${encodeURIComponent(activeTenant?.tenantId || "")}`,{credentials:"include",headers:{"x-session-id":ApiClient.getSessionId() || ""}}).then(r=>r.json()).then(data=>{if(active && data.success)setBillingPlan(data);}).catch(()=>{});return ()=>{active=false;};},[activeTenant?.tenantId]);
+  const {data: billingPlan} = useLiveSubscription(isManagerOrOwner ? activeTenant?.tenantId : undefined);
   const planName = billingPlan?.subscription?.plan || activeTenant?.plan || "free";
   const planCapacity = billingPlan?.limits?.staffCount ?? (planName === "pro" ? 10 : planName === "enterprise" ? 25 : 3);
   const activeStaff = staffList.filter(s=>s.role!=="Owner" && isActiveStaff(s));

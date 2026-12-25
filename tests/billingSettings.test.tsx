@@ -40,3 +40,30 @@ it('shows the Owner expired KOT recovery controls and sends the audit reason',as
  const close=Array.from(host.querySelectorAll('button')).find(b=>b.textContent==='Close unpaid')!;await act(async()=>close.click());
  expect(network).toHaveBeenCalledWith('/api/billing/frozen-kots/old-kot/recover',expect.objectContaining({method:'POST',body:JSON.stringify({action:'close',reason:'Customer left without payment'})}));
 });
+it('updates two open views only for their restaurant, and catches missed events on focus',async()=>{
+ network.mockResolvedValue(reply(data));
+ await act(async()=>root.render(<><BillingSettings tenantId="restaurant"/><BillingSettings tenantId="restaurant"/></>));
+ const signal=(tenantId:string)=>window.dispatchEvent(new CustomEvent('veggiepos_subscription_changed',{detail:{tenantId}}));
+ signal('other');
+ expect(network).toHaveBeenCalledTimes(2);
+ const grant=(day:number)=>reply({...data,serverTime:Date.parse('2027-01-01T15:00:00+05:30'),subscription:{...data.subscription,plan:'pro',paidUntil:'2027-01-'+String(day).padStart(2,'0')+'T18:30:00Z'}});
+ network.mockResolvedValue(grant(7));
+ await act(async()=>{signal('restaurant')});
+ expect(host.textContent?.match(/7 days remaining/g)).toHaveLength(2);
+ expect(host.textContent).toContain('30-day order cycle');
+ expect(host.textContent).toContain('7 Jan 2027');
+ network.mockResolvedValue(grant(15));
+ await act(async()=>{window.dispatchEvent(new Event('focus'))});
+ expect(host.textContent?.match(/15 days remaining/g)).toHaveLength(2);
+});
+it('rechecks after 30 seconds and ignores stale paid dates on Free',async()=>{
+ vi.useFakeTimers({toFake:['setInterval','clearInterval']});
+ try{
+  network.mockResolvedValue(reply({...data,subscription:{...data.subscription,paidUntil:'2030-01-01'}}));
+  await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
+  expect(host.textContent).toContain('No expiry');
+  expect(host.textContent).not.toContain('days remaining');
+  await act(async()=>{vi.advanceTimersByTime(30000)});
+  expect(network).toHaveBeenCalledTimes(2);
+ }finally{vi.useRealTimers()}
+});

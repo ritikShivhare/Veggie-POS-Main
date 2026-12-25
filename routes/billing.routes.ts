@@ -10,7 +10,7 @@ router.get('/billing/subscription',authMiddleware,requireRole('Owner','Manager')
  try{const tenant=(req as any).tenantId,sub=await getSubscription(tenant);
   const owner=(req as any).session.role==='Owner';
   const expiredFrozenKots=owner?(await orderRepo.getAll(tenant) || []).filter(o=>sub.frozenKots?.[o.id] && Date.now()>=Date.parse(sub.frozenKots[o.id].settleUntil) && !o.paidAt && !['Completed','Cancelled'].includes(o.status)).map(o=>({id:o.id,orderNumber:o.orderNumber,total:sub.frozenKots[o.id].total,settleUntil:sub.frozenKots[o.id].settleUntil})):[];
-  res.json({success:true,subscription:sub,limits:getPlanLimits(sub),usage:await subscriptionUsage(tenant,sub),links:await listPaymentLinks(tenant),expiredFrozenKots,
+  res.set('Cache-Control','private, no-store').json({success:true,serverTime:Date.now(),subscription:sub,limits:getPlanLimits(sub),usage:await subscriptionUsage(tenant,sub),links:await listPaymentLinks(tenant),expiredFrozenKots,
    staffOptions:owner && sub.plan==='free'?(await staffRepo.getAll(tenant) || []).filter(s=>s.role!=='Owner').map(s=>({id:s.id,name:s.name,status:s.status})):[]});
  }catch(error){handleApiError(res,error);}
 });

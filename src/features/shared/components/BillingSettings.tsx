@@ -1,9 +1,12 @@
+import {useLiveSubscription} from '../hooks/useLiveSubscription';
+import {PlanValidity} from './PlanValidity';
 import React,{useEffect,useState} from 'react';
 import {ApiClient} from '../services/api';
 import {PLAN_LIMITS} from '../../../../shared/planCatalog';
 interface BillingSettingsProps {tenantId:string}
 export function BillingSettings({tenantId}:BillingSettingsProps){
- const [data,setData]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState('');
+ const {data,updatedAt,refresh,loadError}=useLiveSubscription(tenantId);
+ const [error,setError]=useState(''),[busy,setBusy]=useState('');
  const [reasons,setReasons]=useState<Record<string,string>>({});
  const [customer,setCustomer]=useState({name:'',email:'',phone:''}),[selected,setSelected]=useState<string[]>([]);
  const headers=()=>({'Content-Type':'application/json','x-session-id':ApiClient.getSessionId() || ''});
@@ -11,8 +14,9 @@ export function BillingSettings({tenantId}:BillingSettingsProps){
   const response=await fetch('/api/billing/'+path+(body===undefined?'?tenantId='+encodeURIComponent(tenantId):''),{method:body===undefined?'GET':'POST',credentials:'include',headers:{...headers(),...(key?{'Idempotency-Key':key}:{})},body:body===undefined?undefined:JSON.stringify(body)});
   const json=await response.json();if(!response.ok || !json.success) throw new Error(json.message || json.error || 'Request failed. Please retry.');return json;
  }
- async function refresh(){try{const json=await api('subscription');setData(json);setSelected((json.staffOptions || []).filter((s:any)=>s.status==null || String(s.status).toLowerCase()==='active').map((s:any)=>s.id));}catch(e:any){setError(e.message);}}
- useEffect(()=>{setData(null);setError('');void refresh();},[tenantId]);
+ const activeIds=JSON.stringify((data?.staffOptions || []).filter((s:any)=>s.status==null || String(s.status).toLowerCase()==='active').map((s:any)=>s.id));
+ useEffect(()=>setSelected(JSON.parse(activeIds)),[activeIds,tenantId]);
+ useEffect(()=>setError(''),[tenantId]);
  async function action(name:string,work:()=>Promise<void>){setBusy(name);setError('');try{await work();await refresh();}catch(e:any){setError(e.message);await refresh();}finally{setBusy('');}}
  const sub=data?.subscription,usage=data?.usage,limits=data?.limits;
  const pending=data?.links?.find((l:any)=>['ACTIVE','CREATING','CANCEL_PENDING'].includes(l.status));
@@ -23,16 +27,14 @@ export function BillingSettings({tenantId}:BillingSettingsProps){
  });
  return <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 space-y-5 text-sm text-slate-700">
   <h2 className="text-base font-bold text-slate-800 border-b border-slate-100 pb-3">Subscription & Billing</h2>
-  {error && <p role="alert" className="bg-rose-50 text-rose-700 p-3 rounded">{error}</p>}
+  {(error || loadError) && <p role="alert" className="bg-rose-50 text-rose-700 p-3 rounded">{error || loadError}</p>}
+  {data && loadError && <button onClick={refresh}>Retry subscription sync</button>}
   {!data ? <button onClick={refresh}>Load subscription</button> : <>
    <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-2">
-    <strong className="text-sm font-bold text-slate-800">{sub.trialEndsAt?'14-day trial':PLAN_LIMITS[sub.plan as keyof typeof PLAN_LIMITS]?.label}</strong>
+    <PlanValidity sub={sub} now={updatedAt!}/>
     <p>Owner + {usage.staffCount} / {limits.staffCount} active staff</p>
     <p>{usage.monthlyOrders} / {limits.monthlyOrders<0?'Unlimited (fair use)':limits.monthlyOrders} orders · {usage.openKots} open KOTs{sub.plan==='free'?' / 5':''}</p>
     {sub.plan!=='free' && <p>5 successful AI reports/day · resets at midnight IST</p>}
-    <p>Cycle: {new Date(sub.cycleStart).toLocaleDateString()} – {new Date(sub.cycleEnd).toLocaleDateString()}</p>
-    {sub.trialEndsAt && <p>Trial ends: {new Date(sub.trialEndsAt).toLocaleString()}</p>}
-    {sub.paidUntil && <p>Paid access until: {new Date(sub.paidUntil).toLocaleString()}</p>}
     {sub.inventoryFrozen && <p>Inventory is read-only. Automatic stock deduction is paused.</p>}
     {sub.financialReview && <p role="status" className="text-rose-700">Financial Review: contact support. Your records remain available on Free Starter.</p>}
     {sub.reviewRequired && <p>Trial eligibility needs review. Free Starter is available while support reviews it.</p>}
