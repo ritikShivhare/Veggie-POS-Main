@@ -71,7 +71,9 @@ router.get("/privacy/export",authMiddleware,requireRole("Owner"),async(req,res)=
   } catch(error) {handleApiError(res,error);}
 });
 
+import {recordQueue} from '../server/features/auth/QueueHints'
 router.get("/sync", authMiddleware, async (req, res) => {
+  recordQueue((req as any).session.sessionId,req.headers['x-pos-pending']);
   const tenantId = (req as any).tenantId;
   try {
     res.set('Cache-Control','private, no-store');
@@ -81,7 +83,7 @@ router.get("/sync", authMiddleware, async (req, res) => {
     res.json({
       success: true,
       initialized: data !== null,
-      data: syncView(publicState(data, (req as any).session?.role,(req as any).session?.permissions,(req as any).session?.userId),(req as any).subscription.plan)
+      data: syncView(publicState(data, (req as any).session?.role,(req as any).session?.permissions,(req as any).session?.userId),(req as any).subscription)
     });
   } catch (error: any) {
     console.error(`Sync GET error for tenant ${tenantId}:`, error);
@@ -93,8 +95,10 @@ router.get("/sync", authMiddleware, async (req, res) => {
 router.post("/sync", authMiddleware, requireRole("Owner", "Manager"), idempotencyMiddleware, async (req, res) => {
   const tenantId = (req as any).tenantId;
   try {
+    const flags=(req as any).subscription.limits.features
+    if(['menuItems','recipes','ingredients'].some(k=>!flags[{menuItems:'menu',recipes:'recipes',ingredients:'advancedInventory'}[k]]&&(req.body[k]!==undefined||req.body.deletions?.[k])))return res.status(403).json({success:false,error:'PLAN_REQUIRED'})
     if (req.body.staffList!==undefined || req.body.customers!==undefined || req.body.deletions?.customers ||
-        (req.body.deletions?.staffList && ((req as any).session.role!=='Owner' || (req as any).subscription.plan!=='enterprise')))
+        (req.body.deletions?.staffList && ((req as any).session.role!=='Owner' || !(req as any).subscription.limits.features.staffManagement)))
       return res.status(400).json({success:false,error:'EXPLICIT_COMMAND_REQUIRED'});
     if ((req as any).session.role === "Manager" && (req.body.staffList || req.body.settings)) {
       return res.status(403).json({ success: false, error: "FORBIDDEN" });
@@ -107,7 +111,7 @@ router.post("/sync", authMiddleware, requireRole("Owner", "Manager"), idempotenc
     res.json({
       success: true,
       initialized: true,
-      data: syncView(publicState(data, (req as any).session?.role,(req as any).session?.permissions,(req as any).session?.userId),(req as any).subscription.plan)
+      data: syncView(publicState(data, (req as any).session?.role,(req as any).session?.permissions,(req as any).session?.userId),(req as any).subscription)
     });
   } catch (error: any) {
     console.error(`Sync POST error for tenant ${tenantId}:`, error);

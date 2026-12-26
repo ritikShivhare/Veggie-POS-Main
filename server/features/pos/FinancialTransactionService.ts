@@ -103,7 +103,7 @@ export class FinancialTransactionService {
     if (existing) return {order:existing,items:await (await this.orderItemRepo.getAll(tenantId) || []).filter(i=>i.orderId===existing.id),payment:(await this.paymentRepo.getAll(tenantId))?.find(p=>p.orderId===existing.id)};
     if(rawOrder.runningOrderFlow && (rawOrder.paymentMethod || rawOrder.status==='Completed' || rawOrder.discount || rawOrder.appliedDiscount || rawOrder.managerPin || rawOrder.redeemPoints || (rawOrder as any).discountPercentage || (rawOrder as any).discountAmount || (rawOrder as any).discountValue)) throw new FinancialValidationError('SETTLEMENT_ONLY','Apply discounts and collect payment at settlement.');
     await assertOrderCreation(tenantId,rawOrder);
-    if ((rawOrder.customerId || rawOrder.selectedCustomerId) && (await getSubscription(tenantId)).plan==='free')
+    if ((rawOrder.customerId || rawOrder.selectedCustomerId) && !(await getSubscription(tenantId)).limits.features.crm)
       throw Object.assign(new Error('Customer profiles require Growth Pro. Keep the saved order for review.'),{status:403,code:'CRM_PLAN_REQUIRED'});
     if (rawOrder.paymentMethod && !["Cash","UPI"].includes(rawOrder.paymentMethod)) throw new FinancialValidationError("INVALID_PAYMENT_METHOD","Choose Cash or UPI.");
     if (rawOrder.status && !["Pending","Preparing","Completed"].includes(rawOrder.status)) throw new FinancialValidationError("INVALID_ORDER_STATUS","Invalid initial order status.");
@@ -342,7 +342,7 @@ export class FinancialTransactionService {
       updated_at: nowIso
     };
 
-    const earnedPoints=(await getSubscription(tenantId)).plan==='enterprise'?((order as any).earnedPoints || 0):0;
+    const earnedPoints=(await getSubscription(tenantId)).limits.features.loyalty?((order as any).earnedPoints || 0):0;
     const updatedOrder: Order = {
       ...order, ...{earnedPoints},
       status: "Completed",

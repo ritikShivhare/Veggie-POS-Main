@@ -1,10 +1,12 @@
 import React from "react";
 import { Coffee, ArrowRight, Terminal, ChefHat, Boxes, ShieldCheck } from "lucide-react";
-import { PLAN_LIMITS } from "../../../../shared/planCatalog";
+import {usePublicPlans} from "../usePublicPlans";
+import { PLAN_LIMITS as fallbackPlans } from "../../../../shared/planCatalog";
 import type { MarketingRoute } from "../types";
 import SiteLink from "../components/SiteLink";
 
 export default function CafePage({ onNavigate }: { onNavigate: (route: MarketingRoute) => void }) {
+  const {plans:PLAN_LIMITS,trial}=usePublicPlans();
   const pro = PLAN_LIMITS.pro;
   const elite = PLAN_LIMITS.enterprise;
   const workflows = [
@@ -34,8 +36,8 @@ export default function CafePage({ onNavigate }: { onNavigate: (route: Marketing
     <section className="py-16 md:py-20 border-b border-[#EAE5DA]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <h2 className="font-serif text-3xl sm:text-4xl text-[#181A18]">Choose a plan that fits your order count</h2>
-        <p>Growth Pro is ₹{pro.price} per 30 days for the owner and {pro.staffCount} staff. It includes inventory, recipes and customer history.</p>
-        <p>Business Elite is ₹{elite.price} per 30 days for the owner and {elite.staffCount} staff. It adds attendance, shifts and loyalty. Free Starter includes the owner and one staff login. All plans include unlimited orders.</p>
+        <p>Growth Pro is ₹{pro.price} per 30 days for the owner and {pro.staffCount} staff.</p>
+        <p>Business Elite is ₹{elite.price} per 30 days for the owner and {elite.staffCount} staff. Free Starter includes the owner and {PLAN_LIMITS.free.staffCount} staff. All plans include unlimited orders.</p>
         <SiteLink href="/pricing" onNavigate={() => onNavigate("/pricing")} className="inline-flex text-sm font-semibold text-[#567234] underline">Compare all plan features and trial details</SiteLink>
       </div>
     </section>

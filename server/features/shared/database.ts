@@ -317,6 +317,15 @@ export class Database {
       rows[index] = result; await trx.saveSlice(sliceKey,rows); return result as T;
     });
   }
+  // One read-only platform policy snapshot per restaurant transaction.
+  // No tenant-supplied key or callback can escape the transaction.
+  async readPricingPolicy<T>():Promise<T|null>{
+    const tx=transactions.getStore();
+    if(!tx||tx.tenantId==='saas-admin')return this.getObject<T>('saas-admin','pricing_versions_v1');
+    const key='platform:pricing';
+    if(!tx.reads.has(key))tx.reads.set(key,await transactions.exit(()=>this.getObject<T>('saas-admin','pricing_versions_v1')));
+    return clone(tx.reads.get(key));
+  }
   async getObject<T>(tenantId: string, key: string): Promise<T | null> {
     this.checkTenant(tenantId); const active = transactions.getStore(), readKey = `object:${key}`;
     if (active?.objects.has(key)) return clone(active.objects.get(key));

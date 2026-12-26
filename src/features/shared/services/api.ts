@@ -27,6 +27,7 @@ export interface SyncResponse {
   initialized: boolean;
   data?: {
     plan?: string;
+    limits?:import("../../../../shared/planCatalog").Plan;
     menuItems?: MenuItem[];
     ingredients?: Ingredient[];
     recipes?: Recipe[];
@@ -90,6 +91,7 @@ export interface CopilotResponse {
  * Centralized API Client Service for UI-backend database communication.
  */
 export class ApiClient {
+  static queueReading?:{tenantId:string,count:number,at:number};
   private static inMemorySessionId: string | null = null;
   private static syncRequests = new Map<string, Promise<SyncResponse>>();
 
@@ -209,10 +211,12 @@ export class ApiClient {
 
   private static async fetchTenantSync(tenantId: string, sessionId: string | undefined, scope: "all" | "orders"): Promise<SyncResponse> {
     try {
+      const reading=this.queueReading;
+      const hint=reading?.tenantId===tenantId&&Date.now()-reading.at<15000?{'x-pos-pending':String(reading.count)}:{};
       const read = () => fetch(`/api/sync?tenantId=${encodeURIComponent(tenantId)}${scope === "orders" ? "&scope=orders" : ""}`, {
         cache: "no-store",
         signal: AbortSignal.timeout(scope === "orders" ? 15000 : 30000),
-        headers: this.getHeaders(tenantId, sessionId),
+        headers: {...this.getHeaders(tenantId, sessionId),...hint},
         credentials: "include"
       });
       let response = await read();

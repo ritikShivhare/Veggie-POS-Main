@@ -909,7 +909,7 @@ export default function SettingsPanel({
 
             <div className="space-y-4 divide-y divide-slate-100 text-slate-700 text-xs">
 
-              {features.advancedInventory && <><div className="flex items-center justify-between py-3">
+              {features.autoStock && <><div className="flex items-center justify-between py-3">
                 <div>
                   <h3 className="font-bold text-slate-800 text-sm">Auto-Deduct Stock on POS Orders</h3>
                   <p className="text-slate-500 mt-0.5">Automatically subtract ingredients from raw ledger when checkout completes.</p>

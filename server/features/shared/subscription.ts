@@ -2,6 +2,9 @@ import type {PlanId} from '../../../shared/planCatalog';
 export {PLAN_LIMITS} from '../../../shared/planCatalog';
 export {getSubscription,saveSubscription} from '../billing/SubscriptionLifecycle';
 export interface TenantSubscription {
+  limits?:import('../../../shared/planCatalog').Plan;
+  terms?:{id:PlanId,start:number,issued:number,plan:import('../../../shared/planCatalog').Plan};
+  renewals?:TenantSubscription['terms'][];
   plan:PlanId;
   status:'active'|'past_due'|'unpaid'|'canceled'|'read-only';
   isReadOnly:boolean;

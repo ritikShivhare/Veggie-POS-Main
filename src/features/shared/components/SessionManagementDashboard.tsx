@@ -29,6 +29,7 @@ import {
 
 interface UserSession {
   managementId: string;
+  pending?:number;
   isCurrent: boolean;
   userId: string;
   userName: string;
@@ -130,12 +131,13 @@ export default function SessionManagementDashboard({
   }, []);
 
   const handleRevokeSession = async (sessionId: string) => {
+    const count=activeSessions.find(s=>s.managementId===sessionId)?.pending;
     const isCurrent = activeSessions.find(s=>s.managementId===sessionId)?.isCurrent;
     const confirmMsg = isCurrent
       ? "Are you sure you want to terminate your current session? You will be logged out."
       : "Are you sure you want to remotely terminate this active device session?";
 
-    if (!window.confirm(confirmMsg)) return;
+    if (!window.confirm((count?count+" unsynced changes reported. ":"")+"Sync warning: Offline orders or payments may still be pending on this device. Check that it shows Synced before removing access. Do not clear browser data. "+confirmMsg)) return;
 
     try {
       const res = await ApiClient.authenticatedFetch("/api/auth/sessions/revoke", {
@@ -159,7 +161,7 @@ export default function SessionManagementDashboard({
   };
 
   const handleRevokeAllOthers = async () => {
-    if (!window.confirm("Terminate all other active sessions and force-logout all other connected devices?")) return;
+    if (!window.confirm("Sync warning: Confirm every device has synced its offline orders and payments. Do not clear browser data. Terminate all other active sessions and force-logout all other connected devices?")) return;
     try {
       const res = await ApiClient.authenticatedFetch("/api/auth/sessions/revoke-all", {
         method: "POST",
@@ -442,6 +444,7 @@ export default function SessionManagementDashboard({
                           <div className="flex flex-col space-y-0.5 text-[10.5px] text-slate-400 font-semibold">
                             <div className="flex items-center gap-1.5">
                               <User className="w-3 h-3 text-slate-400" />
+                              <span className="text-amber-800">{session.pending==null?"Sync unknown":session.pending+" pending at last check"}</span>
                               <span>User: <strong className="text-slate-600">{session.userName}</strong> ({session.role})</span>
                             </div>
                             <div className="flex items-center gap-1.5">

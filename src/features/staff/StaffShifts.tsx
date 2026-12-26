@@ -31,7 +31,7 @@ export default function StaffShifts({
   setActiveTab
 }: StaffShiftsProps) {
   const isOwner = currentStaff.role === "Owner";
-  const {features:{staffManagement:elite},staffCount,label:planName}=usePlan();
+  const {features:{staffManagement:elite,shifts:attendance},staffCount,label:planName}=usePlan();
   const isManagerOrOwner = isOwner || currentStaff.role === "Manager";
   const planCapacity = staffCount;
   const activeStaff = staffList.filter(s=>s.role!=="Owner" && isActiveStaff(s));
@@ -273,17 +273,17 @@ export default function StaffShifts({
           </div>
           <div>
             <h1 className="text-xl font-display font-bold text-white leading-tight">
-              {elite?"Real-Time Shift Tracker":"Staff Logins"}
+              {attendance?"Real-Time Shift Tracker":"Staff Logins"}
             </h1>
             <p className="text-xs text-slate-400 mt-0.5">
-              {elite?"Track staff shifts and attendance.":"Create individual PINs with fixed roles. Attendance and custom permissions require Business Elite."}
+              {attendance?"Track staff shifts and attendance.":"Create individual PINs with fixed roles. Attendance and custom permissions require Business Elite."}
             </p>
           </div>
         </div>
       </div>
 
       {/* Subtab Navigation (Compatible with Android & Laptop) */}
-      {elite && <><div className="flex bg-slate-900 border border-slate-800 rounded-2xl p-1 text-xs mb-6 self-start max-w-full overflow-x-auto gap-1 shrink-0">
+      {attendance && <><div className="flex bg-slate-900 border border-slate-800 rounded-2xl p-1 text-xs mb-6 self-start max-w-full overflow-x-auto gap-1 shrink-0">
         <button
           onClick={() => setActiveSubTab("duty")}
           className={`px-4 py-2 rounded-xl font-semibold transition-all duration-200 flex items-center gap-2 select-none ${
@@ -320,9 +320,9 @@ export default function StaffShifts({
       <div className="flex-1 overflow-hidden flex flex-col min-h-0">
         {activeSubTab === "duty" ? (
           <div className="flex-1 overflow-y-auto pr-1">
-            <div className={`grid grid-cols-1 ${elite && isManagerOrOwner ? "lg:grid-cols-2" : "max-w-md mx-auto"} gap-6`}>
+            <div className={`grid grid-cols-1 ${attendance && isManagerOrOwner ? "lg:grid-cols-2" : "max-w-md mx-auto"} gap-6`}>
               {/* Your Duty Control */}
-              {elite && <><div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-6 shadow-xl">
+              {attendance && <><div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-6 shadow-xl">
                 <h2 className="text-base font-display font-bold text-white flex items-center gap-2">
                   <Clock className="w-5 h-5 text-emerald-400" />
                   Your Duty Control

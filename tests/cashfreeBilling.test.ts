@@ -161,3 +161,18 @@ describe('7.10 delayed and replayed Cashfree events',()=>{
   expect(await db.getObject(tenant,'cashfree_event:same-refund-raw-body')).toBeTruthy();
  });
 });
+
+it('keeps issued payment terms through publication and prices new links from the active coupon',async()=>{
+ const {change}=await import('../server/features/billing/Catalog')
+ const {defaults}=await import('../shared/planCatalog')
+ const old=await create()
+ const config=structuredClone(defaults);config.plans.pro.price=599;config.plans.pro.features.crm=false
+ config.coupons.push({code:'FIRST',plan:'pro',from:'2020-01-01',until:'2099-01-01',enabled:true,kind:'fixed',value:100,limit:5,perStore:1,max:0,newOnly:false})
+ await change({action:'publish',mode:'renewal',revision:0,config},'admin')
+ expect((await create()).amount).toBe(499)
+ paid(old);await billing.reconcilePayment(tenant,old.id,gateway)
+ expect((await getSubscription(tenant)).limits.features.crm).toBe(true)
+ const next=await billing.createPaymentLink(tenant,'pro','request-two',customer,gateway,'FIRST',499)
+ expect(next.amount).toBe(499);expect(next.terms?.plan.price).toBe(599)
+ expect(next.terms?.plan.features.crm).toBe(false)
+})

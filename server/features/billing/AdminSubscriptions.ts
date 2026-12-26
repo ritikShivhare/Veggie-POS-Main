@@ -1,3 +1,4 @@
+import {published} from './Catalog';
 import { Database } from '../shared/database';
 import type { TenantSubscription } from '../shared/subscription';
 import {
@@ -100,7 +101,7 @@ export async function updateSubscription(input: AdminChange, actor: string) {
       if (!validDay(from) || from < indiaDay(now)) throw fail('Start today or later (IST).');
       const start = Math.max(now, dayStart(from));
       const { staffCount } = await subscriptionUsage(id, sub);
-      if (staffCount > PLAN_LIMITS[plan].staffCount)
+      if (staffCount > (plan===sub.plan?sub.limits:(await published()).plans[plan]).staffCount)
         throw fail('Active staff exceed the new plan limit. Review staff first.', 409);
       if (plan === 'free') {
         if (trial || payment || until !== '' || from !== indiaDay(now) || sub.plan === 'free')
@@ -119,7 +120,7 @@ export async function updateSubscription(input: AdminChange, actor: string) {
         if (trial) {
           if (
             payment ||
-            plan !== 'pro' ||
+            plan !== sub.plan ||
             !sub.trialEndsAt ||
             from !== indiaDay(now) ||
             end <= Date.parse(sub.trialEndsAt)

@@ -36,7 +36,7 @@ function getCachedTenantData(tenantId: string) {
 }
 
 export function useSyncState({ activeTenantId, currentStaff, currentSessionId }: UseSyncStateProps) {
-  const [access, setAccess] = useState<{tenant:string,session?:string|null,plan?:string}>();
+  const [access, setAccess] = useState<{tenant:string,session?:string|null,plan?:string,limits?:any}>();
   const syncedPlan=access?.tenant===activeTenantId && access?.session===currentSessionId ? access?.plan : undefined;
   const isMainTenant = activeTenantId === "veg-main-001";
   const initialCache = getCachedTenantData(activeTenantId);
@@ -251,7 +251,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           // An older full read must not remove an order just received from another device.
           await offlineRepository.saveFullTenantState(activeTenantId,
             beforeRead === orderRevision ? d : {...d, orders:undefined});
-          if(active && d.plan) setAccess(old=>old?.tenant===activeTenantId && old.session===currentSessionId && old.plan===d.plan ? old : {tenant:activeTenantId,session:currentSessionId,plan:d.plan});
+          if(active && d.plan) setAccess(old=>old?.tenant===activeTenantId && old.session===currentSessionId && old.plan===d.plan && JSON.stringify(old.limits)===JSON.stringify(d.limits) ? old : {tenant:activeTenantId,session:currentSessionId,plan:d.plan,limits:d.limits});
           lastFull = Date.now();
           await afterSnapshot();
           if (!active) return;
@@ -307,7 +307,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           // An older full read must not remove an order just received from another device.
           await offlineRepository.saveFullTenantState(activeTenantId,
             beforeRead === orderRevision ? d : {...d, orders:undefined});
-          if(active && d.plan) setAccess(old=>old?.tenant===activeTenantId && old.session===currentSessionId && old.plan===d.plan ? old : {tenant:activeTenantId,session:currentSessionId,plan:d.plan});
+          if(active && d.plan) setAccess(old=>old?.tenant===activeTenantId && old.session===currentSessionId && old.plan===d.plan && JSON.stringify(old.limits)===JSON.stringify(d.limits) ? old : {tenant:activeTenantId,session:currentSessionId,plan:d.plan,limits:d.limits});
           lastFull = Date.now();
           await afterSnapshot();
           if (!active) return;
@@ -527,7 +527,8 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   useEffect(()=>{
     if(!isLoadedRef.current || loadedTenantIdRef.current!==activeTenantId || !currentSessionId || !["Owner","Manager"].includes(currentStaff?.role || "")) return;
     const baseline=JSON.parse(lastFetchedStateRef.current || "{}");
-    const current:any={menuItems,...(syncedPlan && syncedPlan!=="free"?{ingredients,recipes}:{}),...(currentStaff?.role==="Owner"?{settings}:{})};
+    const flags=access?.limits?.features;
+    const current:any={...(flags?.menu===false?{}:{menuItems}),...(flags?.advancedInventory?{ingredients}:{}),...(flags?.recipes?{recipes}:{}),...(currentStaff?.role==="Owner"?{settings}:{})};
     const payload:any={},deletions:any={};
     const clean=(row:any)=>{const {tenantId,branchId,deviceId,updatedAt,createdAt,untrackedConsumption,...safe}=row;return safe;};
     for(const key of Object.keys(current)) {
@@ -559,7 +560,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
       } finally {hasPendingChangesRef.current=false;}
     },500);
     return()=>clearTimeout(timer);
-  },[syncedPlan,menuItems,ingredients,recipes,staffList,settings,activeTenantId,currentSessionId,currentStaff?.role]);
+  },[access,syncedPlan,menuItems,ingredients,recipes,staffList,settings,activeTenantId,currentSessionId,currentStaff?.role]);
 
   useEffect(()=>{
     let active = true;
@@ -735,7 +736,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   };
 
   return {
-    syncedPlan,
+    syncedPlan,syncedLimits:syncedPlan?access?.limits:undefined,
     menuItems,
     setMenuItems,
     ingredients,

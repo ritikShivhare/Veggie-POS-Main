@@ -9,13 +9,15 @@ import {
   Info,
   RotateCcw
 } from "lucide-react";
-import { PLAN_LIMITS } from "../../../../shared/planCatalog";
+import {usePublicPlans} from "../usePublicPlans";
+import { PLAN_LIMITS as fallbackPlans } from "../../../../shared/planCatalog";
 
 interface RoiPageProps {
   onNavigate: (route: MarketingRoute) => void;
 }
 
 export default function RoiPage({ onNavigate }: RoiPageProps) {
+  const {plans:PLAN_LIMITS,trial}=usePublicPlans();
   // Calculator inputs
   const [monthlyRevenue, setMonthlyRevenue] = useState<number>(500000); // in INR
   const [leakageRate, setLeakageRate] = useState<number>(0); // user-entered estimate

@@ -101,6 +101,7 @@ export default function Sidebar({
 
   // Filter menu items by permissions and roles
   const filteredMenuItems = menuItems.filter((item) => {
+    if(item.id==="inventory"&&!features.menu&&!features.advancedInventory)return false;
     if (item.id==="dashboard" && !features.basicReports) return false;
     if (item.id==="ai-reports" && !features.aiCopilot) return false;
     if (item.id==="crm" && !features.crm) return false;

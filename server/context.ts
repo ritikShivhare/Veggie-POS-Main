@@ -271,7 +271,8 @@ export const authMiddleware = async (req: express.Request, res: express.Response
   // Load subscription to enforce read-only restrictions
   const sub = checkedSubscription ?? await getSubscription(tenantId);
   (req as any).subscription = sub;
-  const upgrade=requiredUpgrade(req.path,sub.plan);
+  if(req.method!=='GET'&&req.path.toLowerCase().includes('/menu-items')&&!sub.limits.features.menu)return res.status(403).json({error:'PLAN_REQUIRED'})
+  const upgrade=requiredUpgrade(req.path,sub);
   if(upgrade) return res.status(403).json({success:false,error:'PLAN_REQUIRED',message:upgrade+' is required for this feature.'});
 
   const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);

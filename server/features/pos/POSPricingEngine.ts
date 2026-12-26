@@ -242,11 +242,11 @@ export class POSPricingEngine {
     let customerUpdate: AuthoritativeOrderCalculation["customerUpdate"] | undefined;
 
     const access = await getSubscription(tenantId);
-    if (rawOrder.redeemPoints && access.plan !== 'enterprise') throw Object.assign(new Error('Loyalty requires Business Elite.'),{status:403,code:'LOYALTY_PLAN_REQUIRED'});
-    if (access.plan === 'free' && [rawOrder.discount,rawOrder.appliedDiscount,(rawOrder as any).discountAmount,(rawOrder as any).discountPercentage].some(n=>Number(n)>0))
+    if (rawOrder.redeemPoints && !access.limits.features.loyalty) throw Object.assign(new Error('Loyalty requires Business Elite.'),{status:403,code:'LOYALTY_PLAN_REQUIRED'});
+    if (!access.limits.features.discounts && [rawOrder.discount,rawOrder.appliedDiscount,(rawOrder as any).discountAmount,(rawOrder as any).discountPercentage].some(n=>Number(n)>0))
       throw Object.assign(new Error('Discounts require Growth Pro.'),{status:403,code:'DISCOUNT_PLAN_REQUIRED'});
     const customerId = rawOrder.customerId || rawOrder.selectedCustomerId;
-    if (customerId && access.plan !== 'free') {
+    if (customerId && access.limits.features.crm) {
       const customers = (await customerRepo.getAll(tenantId)) || [];
       const customer = customers.find((c) => c.id === customerId);
 
@@ -258,7 +258,7 @@ export class POSPricingEngine {
           loyaltyDiscount = Math.min(Math.max(0, customer.loyaltyPoints || 0), maxRedeemable);
         }
 
-        const earnedPoints = access.plan === 'enterprise' ? Math.floor(calculatedSubtotal / 100) : 0;
+        const earnedPoints = access.limits.features.loyalty ? Math.floor(calculatedSubtotal / 100) : 0;
         const newPoints = Math.max(0, (customer.loyaltyPoints || 0) + earnedPoints - loyaltyDiscount);
 
         customerUpdate = {
@@ -411,7 +411,7 @@ export class POSPricingEngine {
     }
 
     // 6. Server-Authoritative Inventory Requirements & Deduction Check
-    const inventoryEnabled = access.plan !== 'free' && !access.inventoryFrozen;
+    const inventoryEnabled = access.limits.features.autoStock && !access.inventoryFrozen;
     const recipes = inventoryEnabled ? (await recipeRepo.getAll(tenantId)) || [] : [];
     const ingredients = inventoryEnabled ? (await ingredientRepo.getAll(tenantId)) || [] : [];
     const ingredientMap = new Map<string, Ingredient>();

@@ -31,7 +31,18 @@ import { Database } from "../server/features/shared/database";
 
 import {verifySupabaseSuperAdmin} from "../server/features/auth/SuperAdminAuth";
 
+import {catalog,change,claims} from '../server/features/billing/Catalog'
 const router = express.Router();
+router.get('/admin/pricing',adminAuthMiddleware,async(req,res)=>{
+ try{const rows=await claims()
+ res.set('Cache-Control','no-store').json({...await catalog(),usage:rows.map(({code,price,amount,paid,tenant,at})=>({code,price,amount,paid,tenant,at}))})
+ }catch(e){res.status(503).json({message:'Could not load settings'})}
+})
+router.post('/admin/pricing',adminAuthMiddleware,async(req,res)=>{
+ try{res.json(await change(req.body,(req as any).session.userId))}
+ catch(e:any){res.status(e.status||400).json({message:e.status?e.message:'Check your settings and try again'})}
+})
+
 
 // No legacy credential path can mint an administrator session.
 const adminLimiter = rateLimit({windowMs:15*60*1000,limit:15,standardHeaders:true,legacyHeaders:false});

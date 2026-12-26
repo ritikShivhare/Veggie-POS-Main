@@ -57,6 +57,14 @@ const isProductionEnv =
   (process.env.NODE_ENV || "").trim().toLowerCase() === "production" ||
   (process.env.APP_ENV || "").trim().toLowerCase() === "production";
 
+// Public read only. Do not grant the marketing origins credentialed access.
+app.get('/api/public/plans',rateLimit({windowMs:60000,limit:120}),async(req,res,next)=>{
+ try{
+ const {published}=await import('./server/features/billing/Catalog')
+ const {plans,trial}=await published()
+ res.set({'Access-Control-Allow-Origin':'*','Cross-Origin-Resource-Policy':'cross-origin','Cache-Control':'no-store'}).json({plans,trial})
+ }catch(error){next(error)}
+})
 app.use(
   cors({
     origin: (origin, callback) => {

@@ -1,3 +1,4 @@
+import {quote,settleClaim} from './Catalog';
 import crypto from 'node:crypto';
 import {Database} from '../shared/database';
 import {PLAN_LIMITS} from '../../../shared/planCatalog';
@@ -6,6 +7,7 @@ import {activatePaidPlan,flagFinancialReview,getSubscription,entitlementError} f
 const db=()=>Database.getInstance();
 export interface PaymentLink {
  id:string;tenantId:string;plan:'pro'|'enterprise';amount:number;requestId:string;createdAt:string;expiresAt:string;
+ terms?:import('../shared/subscription').TenantSubscription['terms'];coupon?:string;
  status:string;url?:string;activated?:boolean;orderIds?:string[];reversed?:boolean;
 }
 const fail=(code:string,message:string,status=409)=>Object.assign(new Error(message),{code,status});
@@ -18,10 +20,13 @@ async function indexLink(link:PaymentLink) {
   if(!all.some(l=>l.id===link.id)) await db().saveObject('saas-admin','cashfree_link_index',[...all,{id:link.id,tenantId:link.tenantId}]);
  });
 }
-export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',requestId:string,customer:{name:string;email:string;phone:string},gateway:CashfreeGateway=new CashfreeClient()):Promise<PaymentLink> {
+export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',requestId:string,customer:{name:string;email:string;phone:string},gateway:CashfreeGateway=new CashfreeClient(),coupon="",expected?:number):Promise<PaymentLink> {
  if(!['pro','enterprise'].includes(plan) || !/^[\w-]{8,100}$/.test(requestId)) throw fail('INVALID_CHECKOUT','Invalid plan or request identifier.',400);
  if(!customer || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email) || !/^[6-9]\d{9}$/.test(customer.phone) || typeof customer.name!=='string' || !customer.name.trim() || customer.name.length>100) throw fail('INVALID_CUSTOMER','Enter a valid name, email and Indian mobile number.',400);
  const sub=await getSubscription(tenant);if(sub.financialReview) throw entitlementError('FINANCIAL_REVIEW','Contact support to resolve Financial Review before paying again.');
+ const previous=Object.values(await load(tenant)).find(l=>l.requestId===requestId)
+ const pricing=previous?null:await quote(tenant,sub,plan,requestId,coupon,false)
+ if(pricing&&expected!==undefined&&expected!==pricing.amount)throw fail('PRICE_CHANGED','Price changed. Check the latest price.',409)
  // First reconcile/cancel all prior pending links outside CAS retries. A stale concurrent
  // creator is fenced below by the active intent pointer and cannot create a second link.
  const prior=Object.values(await load(tenant)).find(l=>['ACTIVE','CREATING','CANCEL_PENDING'].includes(l.status) && l.requestId!==requestId);
@@ -32,18 +37,24 @@ export async function createPaymentLink(tenant:string,plan:'pro'|'enterprise',re
   if(current.status==='ACTIVE') {
    await db().runTransaction(tenant,async()=>{const all=await load(tenant);if(all[prior.id]?.status==='ACTIVE'){all[prior.id].status='CANCEL_PENDING';await db().saveObject(tenant,'cashfree_links',all);}});
    const cancelled=await gateway.cancel(prior.id);
+   if(prior.coupon)await settleClaim(tenant,prior.requestId,cancelled.link_status);
    if(!['CANCELLED','EXPIRED'].includes(cancelled.link_status)) throw fail('LINK_CANCEL_UNCONFIRMED','Previous link cancellation is not confirmed. Check payment status.');
    await db().runTransaction(tenant,async()=>{const all=await load(tenant);if(all[prior.id].status!=='PAID') all[prior.id].status=cancelled.link_status;await db().saveObject(tenant,'cashfree_links',all);});
   }
  }
+ const reserved=pricing?.code?await quote(tenant,sub,plan,requestId,coupon):pricing
+ if(reserved&&pricing&&reserved.amount!==pricing.amount)throw fail('PRICE_CHANGED','Refresh the price.',409)
  const candidateId=`aat_${crypto.randomBytes(16).toString('hex')}`;
  const link=await db().runTransaction(tenant,async()=>{
   if((await getSubscription(tenant)).financialReview) throw entitlementError('FINANCIAL_REVIEW','Resolve Financial Review before paying again.');
   const all=await load(tenant),same=Object.values(all).find(l=>l.requestId===requestId);
   if(same){if(same.plan!==plan) throw fail('IDEMPOTENCY_CONFLICT','This request identifier was used for another plan.');return same;}
   if(Object.values(all).some(l=>['CREATING','ACTIVE','CANCEL_PENDING'].includes(l.status))) throw fail('CHECKOUT_IN_PROGRESS','An existing checkout must finish or be cancelled first.');
-  const createdAt=new Date().toISOString();const next:PaymentLink={id:candidateId,tenantId:tenant,plan,amount:PLAN_LIMITS[plan].price,requestId,createdAt,expiresAt:new Date(Date.now()+3600000).toISOString(),status:'CREATING'};
+  const createdAt=new Date().toISOString();const next:PaymentLink={id:candidateId,tenantId:tenant,plan,amount:reserved!.amount,coupon:reserved!.code,terms:{id:plan,issued:reserved!.at,start:reserved!.at,plan:reserved!.terms},requestId,createdAt,expiresAt:new Date(Date.now()+3600000).toISOString(),status:'CREATING'};
   all[next.id]=next;await db().saveObject(tenant,'cashfree_links',all);return next;
+ }).catch(async error=>{
+   if(reserved?.code&&!(Object.values(await load(tenant)).some(l=>l.requestId===requestId)))await settleClaim(tenant,requestId,'CANCELLED')
+   throw error
  });
  if(link.status!=='CREATING') return link;
  if(Date.parse(link.expiresAt)<=Date.now()) throw fail('LINK_EXPIRED','This checkout intent expired. Check its status before starting another.');
@@ -73,7 +84,9 @@ export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeG
  let provider:any;
  try{provider=await gateway.get(id);}catch(error){
   if((error as any).code==='CASHFREE_NOT_FOUND' && stored.status==='CREATING' && Date.now()>=Date.parse(stored.expiresAt)) {
-   return db().runTransaction(tenant,async()=>{const all=await load(tenant);if(all[id].status==='CREATING')all[id].status='EXPIRED';await db().saveObject(tenant,'cashfree_links',all);return all[id];});
+   const expired=await db().runTransaction(tenant,async()=>{const all=await load(tenant);if(all[id].status==='CREATING')all[id].status='EXPIRED';await db().saveObject(tenant,'cashfree_links',all);return all[id];});
+   if(expired.coupon)await settleClaim(tenant,expired.requestId,expired.status)
+   return expired
   }
   throw error;
  }
@@ -96,12 +109,12 @@ export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeG
    await reversePayment(tenant,id,'refund');return (await load(tenant))[id];
   }
  }
- return db().runTransaction(tenant,async()=>{
+ const result=await db().runTransaction(tenant,async()=>{
   const all=await load(tenant),current=all[id];
   // Signed reversal/Financial Review always dominates any stale success read.
   if(current.reversed || (await getSubscription(tenant)).financialReview) return current;
   if(provider.link_status==='PAID') {
-   if(!current.activated) await activatePaidPlan(tenant,current.plan,paidAt,id);
+   if(!current.activated) await activatePaidPlan(tenant,current.plan,paidAt,id,current.terms||{id:current.plan,issued:Date.parse(current.createdAt),start:0,plan:PLAN_LIMITS[current.plan]});
    current.activated=true;current.orderIds=[paidOrder.order_id];current.status='PAID';
   } else if(current.status!=='PAID') {
    if(!['ACTIVE','CANCELLED','EXPIRED','PARTIALLY_PAID'].includes(provider.link_status)) throw fail('RECONCILIATION_FAILED','Unknown Cashfree link status.');
@@ -109,6 +122,7 @@ export async function reconcilePayment(tenant:string,id:string,gateway:CashfreeG
   }
   await db().saveObject(tenant,'cashfree_links',all);return current;
  });
+ if(result.coupon)await settleClaim(tenant,result.requestId,result.status);return result;
 }
 async function reversePayment(tenant:string,id:string,reason:string) {
  await db().runTransaction(tenant,async()=>{const all=await load(tenant);if(!all[id]) throw fail('NOT_FOUND','Unknown payment.',404);

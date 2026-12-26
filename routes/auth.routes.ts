@@ -464,7 +464,7 @@ router.post("/auth/verify",async(req,res)=>{
     if(!result.success) return res.status(result.status || 400).json(result);
     await startTrial(result.tenant.tenantId);
     const owner=await staffRepo.getById(result.tenant.tenantId,result.ownerId);
-    const session=await sessionService.createSession(result.tenant.tenantId,owner.id,owner.name,owner.role,req.ip || "unknown",req.headers["user-agent"] || "Unknown",owner.permissions);
+    const session=await sessionService.createSession(result.tenant.tenantId,owner.id,owner.name,owner.role,req.ip || "unknown",req.headers["user-agent"] || "Unknown",owner.permissions,undefined,browserKey(req,res));
     res.cookie(SESSION_COOKIE_NAME,session.sessionId,getSessionCookieOptions(req));
     return res.json({success:true,session,tenant:publicTenant(result.tenant),user:publicStaff(owner)});
   } catch(error) {handleApiError(res,error);}
@@ -660,7 +660,7 @@ router.post("/auth/login", async (req, res) => {
       });
     }
 
-    const {plan}=await loginPlan(effectiveTenantId);
+    const plan=await loginPlan(effectiveTenantId);
     const roster=await staffRepo.getAll(effectiveTenantId) || [];
     if (!hasSeat(matchingUser,roster,plan)) return res.status(403).json({success:false,error:'STAFF_LIMIT',message:'Ask the owner to review active staff logins.'});
     matchingUser={...matchingUser,permissions:loginPermissions(matchingUser,plan)};
@@ -671,7 +671,7 @@ router.post("/auth/login", async (req, res) => {
       matchingUser.role,
       ip,
       userAgent,
-      matchingUser.permissions
+      matchingUser.permissions,undefined,browserKey(req,res)
     );
 
     // Set production-grade HttpOnly Secure session cookie
@@ -714,7 +714,7 @@ router.get("/auth/lockout-status", async (req, res) => {
       ...status
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(error.status===403?403:500).json({ success: false, error: error.message });
   }
 });
 
@@ -943,6 +943,7 @@ router.get("/auth/staff-directory", async (req, res) => {
   }
 });
 
+import {queueHint} from '../server/features/auth/QueueHints'
 router.get("/auth/sessions-data", authMiddleware, requireRole("Owner"), async (req, res) => {
   const tid = (req as any).tenantId;
   if (!tid) {
@@ -954,7 +955,7 @@ router.get("/auth/sessions-data", authMiddleware, requireRole("Owner"), async (r
     const securitySettings = await sessionService.getSecuritySettings(tid);
     res.json({
       success: true,
-      activeSessions: activeSessions.map(({sessionId, ...s}) => ({...s, managementId: digest(sessionId), isCurrent:sessionId===(req as any).session.sessionId})),
+      activeSessions: activeSessions.map(({sessionId, ...s}) => ({...s, pending:queueHint(sessionId), managementId: digest(sessionId), isCurrent:sessionId===(req as any).session.sessionId})),
       loginHistory,
       securitySettings
     });
@@ -1027,3 +1028,10 @@ router.post("/auth/settings/update", authMiddleware, requireRole("Owner"), async
 });
 
 export default router;
+
+import {randomBytes as deviceSecret,createHash as deviceHash} from 'node:crypto'
+function browserKey(req:any,res:any){
+ const token=req.cookies?.pos_browser||deviceSecret(32).toString('hex')
+ res.cookie('pos_browser',token,{...getSessionCookieOptions(req),maxAge:365*86400000})
+ return deviceHash('sha256').update(token).digest('hex')
+}

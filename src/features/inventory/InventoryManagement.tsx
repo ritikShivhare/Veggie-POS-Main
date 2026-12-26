@@ -53,7 +53,7 @@ export default function InventoryManagement({
   onUpdateMenuItems,
   onAddPurchase
 }: InventoryManagementProps) {
-  const inventory=usePlan().features.advancedInventory;
+  const {menu,recipes:canMap,advancedInventory:inventory}=usePlan().features;
   const [activeSubTab, setActiveSubTab] = useState<"raw" | "recipes" | "purchases" | "reports" | "menu">(inventory?"raw":"menu");
 
   // Form Modals
@@ -502,7 +502,7 @@ export default function InventoryManagement({
           >
             Raw Materials
           </button>
-          <button
+          {menu && <button
             onClick={() => setActiveSubTab("menu")}
             className={`px-3 py-1.5 rounded-lg font-semibold transition ${
               activeSubTab === "menu" ? "bg-emerald-500 text-white" : "text-slate-400 hover:text-white"
@@ -510,15 +510,15 @@ export default function InventoryManagement({
             id="subtab-menu-btn"
           >
             Manage Dishes
-          </button>
-          <button
+          </button>}
+          {canMap && <button
             onClick={() => setActiveSubTab("recipes")}
             className={`px-3 py-1.5 rounded-lg font-semibold transition ${
               activeSubTab === "recipes" ? "bg-emerald-500 text-white" : "text-slate-400 hover:text-white"
             }`}
           >
             Recipes Mapping
-          </button>
+          </button>}
           <button
             onClick={() => setActiveSubTab("purchases")}
             className={`px-3 py-1.5 rounded-lg font-semibold transition ${

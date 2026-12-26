@@ -1,3 +1,4 @@
+import {effective,published} from './Catalog';
 import {isDeepStrictEqual} from 'node:util';
 import crypto from 'node:crypto';
 import {Database} from '../shared/database';
@@ -9,11 +10,11 @@ const db=()=>Database.getInstance();
 const iso=(n:number)=>new Date(n).toISOString();
 export const entitlementError=(code:string,message:string)=>Object.assign(new Error(message),{status:403,code});
 export function getPlanLimits(sub:TenantSubscription) {
-  const plan = PLAN_LIMITS[sub.plan] || PLAN_LIMITS.free;
+  const plan = sub.limits || PLAN_LIMITS[sub.plan] || PLAN_LIMITS.free;
   return {...plan, aiReportsPerDay:plan.features.aiCopilot ? 5 : 0};
 }
 export async function saveSubscription(tenantId:string,sub:TenantSubscription):Promise<void> {
-  await db().saveObject(tenantId,'subscription_v1',sub);
+  const {limits,...stored}=sub;await db().saveObject(tenantId,'subscription_v1',stored);
   // Avoid importing the session and staff repositories while BaseRepository is initializing.
   const {realtimeService} = await import('../shared/RealtimeService');
   realtimeService.broadcastSyncUpdate(tenantId,'subscription');
@@ -25,23 +26,23 @@ export async function freezeToFree(tenantId:string,sub:TenantSubscription,deadli
     frozenKots[o.id]={total:o.total,items:o.items,settleUntil:iso(deadline+12*3600000)};
   }
   const staff=await db().getSlice<any>(tenantId,'staff') || [];
-  const excess=staff.filter(s=>s.role!=='Owner' && isActiveStaff(s)).length>PLAN_LIMITS.free.staffCount;
+  const excess=staff.filter(s=>s.role!=='Owner' && isActiveStaff(s)).length>(await published()).plans.free.staffCount;
   if(excess) {
     // Stable priority: keep Cashiers, then Managers, then the earliest remaining active staff.
     const priority=(role:string)=>role==='Cashier'?0:role==='Manager'?1:2;
     const retained=new Set(staff.map((s,index)=>({s,index})).filter(({s})=>s.role!=='Owner' && isActiveStaff(s))
-      .sort((a,b)=>priority(a.s.role)-priority(b.s.role) || a.index-b.index).slice(0,PLAN_LIMITS.free.staffCount).map(({s})=>s.id));
+      .sort((a,b)=>priority(a.s.role)-priority(b.s.role) || a.index-b.index).slice(0,(await published()).plans.free.staffCount).map(({s})=>s.id));
     await db().saveSlice(tenantId,'staff',staff.map(s=>s.role!=='Owner' && isActiveStaff(s) && !retained.has(s.id)?{...s,status:'inactive',version:(s.version || 1)+1}:s));
   }
   if(!sub.inventoryFrozen) await db().saveObject(tenantId,'frozen_inventory_snapshot',{
     frozenAt:iso(deadline),ingredients:await db().getSlice(tenantId,'ingredients'),recipes:await db().getSlice(tenantId,'recipes')
   });
-  return {...sub,plan:'free',lastPaidPlan:sub.plan==='free'?sub.lastPaidPlan:sub.plan,status:'active',isReadOnly:false,inventoryFrozen:true,trialEndsAt:undefined,
+  return {...sub,limits:undefined,terms:undefined,renewals:undefined,plan:'free',lastPaidPlan:sub.plan==='free'?sub.lastPaidPlan:sub.plan,status:'active',isReadOnly:false,inventoryFrozen:true,trialEndsAt:undefined,
     accessStartedAt:undefined,cycleStart:iso(deadline),cycleEnd:iso(deadline+CYCLE),frozenKots,staffSelectionRequired:excess || sub.staffSelectionRequired};
 }
 export function applyTerm(sub:TenantSubscription,plan:'pro'|'enterprise',start:number,end:number):TenantSubscription {
   const renew=sub.plan===plan && !sub.trialEndsAt && Date.parse(sub.paidUntil || '')>=start;
-  return {...sub,plan,status:'active',isReadOnly:false,inventoryFrozen:false,scheduledPlan:undefined,
+  return {...sub,...(renew?{}:{terms:undefined,renewals:undefined}),limits:undefined,plan,status:'active',isReadOnly:false,inventoryFrozen:false,scheduledPlan:undefined,
     expiredAt:undefined,trialEndsAt:undefined,paidUntil:iso(end),lastPaidPlan:plan,
     accessStartedAt:renew?sub.accessStartedAt:iso(start),cycleStart:renew?sub.cycleStart:iso(start),cycleEnd:renew?sub.cycleEnd:iso(start+CYCLE)};
 }
@@ -62,7 +63,7 @@ export async function getSubscription(tenantId:string):Promise<TenantSubscriptio
   const pending=sub.scheduledPlan;
   if(pending && !pending.blocked && now>=Date.parse(pending.start)) {
     const activeStaff=(await db().getSlice<any>(tenantId,'staff') || []).filter(s=>s.role!=='Owner' && isActiveStaff(s));
-    if(sub.financialReview || sub.reviewRequired || activeStaff.length>PLAN_LIMITS[pending.plan].staffCount ||
+    if(sub.financialReview || sub.reviewRequired || activeStaff.length>(await published()).plans[pending.plan].staffCount ||
        now>=Date.parse(pending.end)) pending.blocked=true;
     else sub=applyTerm(sub,pending.plan,Date.parse(pending.start),Date.parse(pending.end));
   }
@@ -73,7 +74,8 @@ export async function getSubscription(tenantId:string):Promise<TenantSubscriptio
     sub.cycleStart=iso(Date.parse(sub.cycleStart)+steps*CYCLE);sub.cycleEnd=iso(Date.parse(sub.cycleStart)+CYCLE);
   }
   if(JSON.stringify(sub)!==before) await saveSubscription(tenantId,sub);
-  return sub;
+  const limits=await effective(tenantId,sub)
+  return {...sub,limits,inventoryFrozen:!limits.features.advancedInventory};
  });
 }
 export async function subscriptionUsage(tenantId:string,sub:TenantSubscription) {
@@ -109,9 +111,9 @@ export async function assertKotMutable(tenantId:string,orderId:string) {
 }
 export async function assertInventoryWritable(tenantId:string) {
  const sub=await getSubscription(tenantId);
- if(sub.plan==='free' || sub.inventoryFrozen) throw entitlementError('INVENTORY_FROZEN','Inventory is read-only on Free Starter. Upgrade to enable inventory changes and automatic stock deduction.');
+ if(!sub.limits?.features.advancedInventory || sub.inventoryFrozen) throw entitlementError('INVENTORY_FROZEN','Inventory is read-only on Free Starter. Upgrade to enable inventory changes and automatic stock deduction.');
 }
-export async function activatePaidPlan(tenantId:string,plan:'pro'|'enterprise',paidAt:string,paymentId:string) {
+export async function activatePaidPlan(tenantId:string,plan:'pro'|'enterprise',paidAt:string,paymentId:string,terms?:TenantSubscription['terms']) {
  await db().runTransaction(tenantId,async()=>{
   if(await db().getObject(tenantId,`paid_activation:${paymentId}`)) return;
   const sub=await getSubscription(tenantId);
@@ -121,7 +123,9 @@ export async function activatePaidPlan(tenantId:string,plan:'pro'|'enterprise',p
   const previous=sub.paidUntil?Date.parse(sub.paidUntil):0;
   const same=(sub.lastPaidPlan || sub.plan)===plan;
   const start=same && previous && at<=previous+DAY?previous:at;
-  await saveSubscription(tenantId,{...sub,plan,status:'active',isReadOnly:false,inventoryFrozen:false,trialEndsAt:undefined,
+  const grant=terms?{...terms,start}: {id:plan,start,issued:at,plan:(await published()).plans[plan]}
+  const grants=start>at && sub.plan===plan && !sub.trialEndsAt?{renewals:[...(sub.renewals||[]),grant]}:{terms:grant,renewals:[]}
+  await saveSubscription(tenantId,{...sub,...grants,plan,status:'active',isReadOnly:false,inventoryFrozen:false,trialEndsAt:undefined,
     expiredAt:undefined,scheduledPlan:sub.scheduledPlan?{...sub.scheduledPlan,blocked:true}:undefined,accessStartedAt:start>at && sub.plan===plan && !sub.trialEndsAt?sub.accessStartedAt:iso(Math.min(start,at)),paidUntil:iso(start+CYCLE),lastPaidPlan:plan,cycleStart:iso(start>at?Date.parse(sub.cycleStart):start),cycleEnd:iso(start>at?Date.parse(sub.cycleEnd):start+CYCLE)});
   await db().saveObject(tenantId,`paid_activation:${paymentId}`,{plan,paidAt});
  });
@@ -134,7 +138,7 @@ export async function flagFinancialReview(tenantId:string,paymentId:string,reaso
  });
 }
 export async function selectFreeStaff(tenantId:string,ids:string[]) {
- if(!Array.isArray(ids) || ids.length>PLAN_LIMITS.free.staffCount || new Set(ids).size!==ids.length) throw Object.assign(new Error('Select one staff login.'),{status:400});
+ if(!Array.isArray(ids) || ids.length>(await published()).plans.free.staffCount || new Set(ids).size!==ids.length) throw Object.assign(new Error('Check your active staff limit.'),{status:400});
  await db().runTransaction(tenantId,async()=>{
   const sub=await getSubscription(tenantId);if(sub.plan!=='free') throw Object.assign(new Error('Staff selection is only needed on Free Starter.'),{status:400});
   const staff=await db().getSlice<any>(tenantId,'staff') || [];
@@ -145,6 +149,7 @@ export async function selectFreeStaff(tenantId:string,ids:string[]) {
 }
 export async function startTrial(tenantId:string) {
  const initial=await getSubscription(tenantId);
+ const {trial}=await published();if(!trial.enabled)throw entitlementError('TRIAL_DISABLED','Trials are paused.');
  if(initial.financialReview) throw entitlementError('FINANCIAL_REVIEW','Resolve Financial Review before starting a trial.');
  if(initial.trialUsed || initial.plan!=='free') return initial;
  // Registry identity is server-controlled registration data, never browser identifiers.
@@ -169,7 +174,7 @@ export async function startTrial(tenantId:string) {
   if(sub.financialReview) throw entitlementError('FINANCIAL_REVIEW','Resolve Financial Review before starting a trial.');
   if(sub.trialUsed || sub.plan!=='free') return sub;
   if(decision!=='eligible') {const next={...sub,trialUsed:true,reviewRequired:decision==='review'};await saveSubscription(tenantId,next);return next;}
-  const now=Date.now(),next={...sub,plan:'pro' as const,trialUsed:true,accessStartedAt:iso(now),trialEndsAt:iso(now+14*DAY),cycleStart:iso(now),cycleEnd:iso(now+14*DAY),inventoryFrozen:false};
+  const now=Date.now(),next={...sub,plan:trial.plan,limits:undefined,trialUsed:true,accessStartedAt:iso(now),trialEndsAt:iso(now+trial.days*DAY),cycleStart:iso(now),cycleEnd:iso(now+trial.days*DAY),inventoryFrozen:false};
   await saveSubscription(tenantId,next);return next;
  });
 }
@@ -201,7 +206,7 @@ export async function resolveSubscriptionReview(tenantId:string,kind:'trial'|'fi
   } else if(kind==='trial') {
    if(sub.financialReview) throw entitlementError('FINANCIAL_REVIEW','Resolve Financial Review before approving a trial.');
    if(!sub.reviewRequired || sub.plan!=='free' || sub.trialEndsAt) throw Object.assign(new Error('No trial review is pending.'),{status:409});
-   const now=Date.now();await saveSubscription(tenantId,{...sub,reviewRequired:false,trialUsed:true,plan:'pro',inventoryFrozen:false,accessStartedAt:iso(now),trialEndsAt:iso(now+14*DAY),cycleStart:iso(now),cycleEnd:iso(now+14*DAY)});
+   const {trial}=await published();if(!trial.enabled)throw entitlementError('TRIAL_DISABLED','Trials are paused.');const now=Date.now();await saveSubscription(tenantId,{...sub,reviewRequired:false,trialUsed:true,plan:trial.plan,inventoryFrozen:false,accessStartedAt:iso(now),trialEndsAt:iso(now+trial.days*DAY),cycleStart:iso(now),cycleEnd:iso(now+trial.days*DAY)});
   } else throw Object.assign(new Error('Invalid review type.'),{status:400});
   const log=await db().getObject<any[]>(tenantId,'subscription_review_audit') || [];
   await db().saveObject(tenantId,'subscription_review_audit',[...log,{kind,reason:reason.trim(),actor,at:new Date().toISOString()}]);

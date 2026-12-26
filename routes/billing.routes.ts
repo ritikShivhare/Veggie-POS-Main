@@ -5,12 +5,22 @@ import {handleApiError} from '../server/features/shared/database';
 import {getSubscription,getPlanLimits,subscriptionUsage,startTrial,selectFreeStaff} from '../server/features/billing/SubscriptionLifecycle';
 import {createPaymentLink,listPaymentLinks,reconcilePayment,processCashfreeEvent} from '../server/features/billing/CashfreeBilling';
 import {verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
+import {catalog,active,offer,quote} from '../server/features/billing/Catalog'
 const router=express.Router();
+router.post('/billing/quote',authMiddleware,requireRole('Owner'),async(req,res)=>{
+ try{const {plan,coupon}=req.body
+ if(!['pro','enterprise'].includes(plan))return res.status(400).json({message:'Select a paid plan'})
+ const row=await quote((req as any).tenantId,(req as any).subscription,plan,'',coupon,false)
+ res.json({success:true,amount:row.amount})
+ }catch(e:any){res.status(400).json({message:e.status?e.message:'Cannot verify coupon'})}
+})
+
 router.get('/billing/subscription',authMiddleware,requireRole('Owner','Manager'),async(req,res)=>{
  try{const tenant=(req as any).tenantId,sub=await getSubscription(tenant);
+  const store=await catalog(),{plans,trial}=active(store).config;
   const owner=(req as any).session.role==='Owner';
   const expiredFrozenKots=owner?(await orderRepo.getAll(tenant) || []).filter(o=>sub.frozenKots?.[o.id] && Date.now()>=Date.parse(sub.frozenKots[o.id].settleUntil) && !o.paidAt && !['Completed','Cancelled'].includes(o.status)).map(o=>({id:o.id,orderNumber:o.orderNumber,total:sub.frozenKots[o.id].total,settleUntil:sub.frozenKots[o.id].settleUntil})):[];
-  res.set('Cache-Control','private, no-store').json({success:true,serverTime:Date.now(),subscription:sub,limits:getPlanLimits(sub),usage:await subscriptionUsage(tenant,sub),links:await listPaymentLinks(tenant),expiredFrozenKots,
+  res.set('Cache-Control','private, no-store').json({success:true,serverTime:Date.now(),subscription:sub,trial,plans:{...plans,pro:offer(store,'pro',sub),enterprise:offer(store,'enterprise',sub)},limits:getPlanLimits(sub),usage:await subscriptionUsage(tenant,sub),links:await listPaymentLinks(tenant),expiredFrozenKots,
    staffOptions:owner && sub.plan==='free'?(await staffRepo.getAll(tenant) || []).filter(s=>s.role!=='Owner').map(s=>({id:s.id,name:s.name,status:s.status})):[]});
  }catch(error){handleApiError(res,error);}
 });
@@ -26,7 +36,7 @@ router.post('/billing/frozen-kots/:id/recover',authMiddleware,requireRole('Owner
 // Keep the established URL for existing clients; checkout now always uses Cashfree.
 router.post('/billing/create-checkout-session',authMiddleware,requireRole('Owner'),async(req,res)=>{
  try{const key=req.headers['idempotency-key'];if(typeof key!=='string') return res.status(400).json({success:false,error:'IDEMPOTENCY_KEY_REQUIRED'});
-  const link=await createPaymentLink((req as any).tenantId,req.body.plan,key,req.body.customer);res.json({success:true,url:link.url,link});}catch(error){handleApiError(res,error);}
+  const link=await createPaymentLink((req as any).tenantId,req.body.plan,key,req.body.customer,undefined,req.body.coupon,req.body.expected);res.json({success:true,url:link.url,link});}catch(error){handleApiError(res,error);}
 });
 router.post('/billing/check-payment-status',authMiddleware,requireRole('Owner'),async(req,res)=>{
  try{if(typeof req.body.linkId!=='string') return res.status(400).json({success:false,error:'LINK_ID_REQUIRED'});

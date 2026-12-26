@@ -109,3 +109,25 @@ it('allows one fixed staff login on Free and protects the owner',async()=>{
  expect((await request('/staff',{...row,id:'second',pin:'47392'})).status).toBe(403);
  expect((await request('/sync',{staffList:[row]})).status).toBe(400);
 });
+
+it('publishes one public, POS and backend policy without exposing drafts or coupons',async()=>{
+ const {change}=await import('../server/features/billing/Catalog')
+ const {defaults}=await import('../shared/planCatalog')
+ const config=structuredClone(defaults)
+ config.plans.free.features.crm=true
+ config.plans.pro.price=625
+ config.trial={plan:'enterprise',days:7,enabled:true}
+ const query=async()=>{const r=await fetch(base+'/public/plans',{headers:{Origin:'https://www.aatmyampos.in'}});expect(r.headers.get('access-control-allow-origin')).toBe('*');return await r.json()}
+ expect((await request('/admin/pricing',{action:'publish',config})).ok).toBe(false)
+ await change({action:'draft',revision:0,config},'owner')
+ expect((await query()).plans.pro.price).toBe(499)
+ expect((await request('/customers')).status).toBe(403)
+ await change({action:'publish',mode:'renewal',revision:1,config},'owner')
+ const pub=await query()
+ expect(pub.plans.pro.price).toBe(625);expect(pub.coupons).toBeUndefined()
+ expect((await (await request('/billing/subscription')).json()).plans.pro.price).toBe(625)
+ expect((await (await request('/sync')).json()).data.limits.features.crm).toBe(true)
+ expect((await request('/customers')).status).toBe(200)
+ const trial=await startTrial(tenant);expect(trial.plan).toBe('enterprise')
+ expect(Date.parse(trial.trialEndsAt!)-Date.parse(trial.accessStartedAt!)).toBe(7*86400000)
+})

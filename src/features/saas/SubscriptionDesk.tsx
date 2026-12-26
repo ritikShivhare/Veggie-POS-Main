@@ -1,3 +1,4 @@
+import {Offers} from "./PricingStudio";
 import React, { useState, useEffect } from 'react';
 import {
   Store,
@@ -221,7 +222,7 @@ export function SubscriptionDesk({ tenants, session, loading, refresh, error }: 
                     <td className="p-4">
                       {planName(s?.plan)}
                       <div className="text-xs text-slate-500">
-                        {s && <>{rupees(PLAN_LIMITS[s.plan].price)} {s.plan==='free'?'forever':'/ 30 days'} · Unlimited orders · Owner + {t.usage?.staffCount ?? '—'} / {PLAN_LIMITS[s.plan].staffCount} staff</>}
+                        {s && <>{rupees((s.limits||PLAN_LIMITS[s.plan]).price)} {s.plan==='free'?'forever':'/ 30 days'} · Unlimited orders · Owner + {t.usage?.staffCount ?? '—'} / {(s.limits||PLAN_LIMITS[s.plan]).staffCount} staff</>}
                       </div>
                       {s?.scheduledPlan && (
                         <div className="text-xs text-teal-800">
@@ -368,7 +369,7 @@ function SubscriptionHistory({ t, session, close }: PanelProps) {
                     {new Date(r.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} · {r.actor}
                   </p>
                   <p>
-                    {planName(r.previous)} → {r.change.trial ? 'Pro trial' : planName(r.change.plan)}
+                    {planName(r.previous)} → {r.change.trial ? planName(r.change.plan)+' trial' : planName(r.change.plan)}
                   </p>
                   {r.change.from && (
                     <p>
@@ -401,6 +402,7 @@ function SubscriptionHistory({ t, session, close }: PanelProps) {
   );
 }
 function Editor({ t, session, close, saved }: PanelProps & { saved: (action: string) => void }) {
+  const offers=React.useContext(Offers);
   const sub = t.subscription!,
     schedule = sub.scheduledPlan,
     today = indiaDay();
@@ -491,7 +493,7 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
       setBusy(false);
     }
   }
-  const label = trial ? 'Growth Pro trial' : planName(plan);
+  const label = trial ? planName(plan)+' trial' : planName(plan);
   const summary = schedule
     ? 'Cancel scheduled ' +
       planName(schedule.plan) +
@@ -552,7 +554,7 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
             <fieldset className="space-y-2">
               <legend className="text-base font-bold">Choose a plan</legend>
               {plans.map((p) => {
-                const info = PLAN_LIMITS[p];
+                const info = offers[p];
                 return (
                   <label
                     key={p}
@@ -573,7 +575,7 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
                     <span className="flex-1">
                       <b>{info.label}</b>
                       <span className="block text-xs text-slate-600">
-                        Owner + {info.staffCount} staff ·{' '}
+                        Owner + {info.staffCount} staff · {info.deviceLimit||'Unlimited'} devices ·{' '}
                         {info.monthlyOrders < 0
                           ? 'Unlimited orders (fair use)'
                           : info.monthlyOrders + ' orders per cycle'}
@@ -585,8 +587,8 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
               })}
               {sub.trialEndsAt && (
                 <label className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-blue-900">
-                  <input type="radio" name="plan" checked={trial} onChange={() => selectPlan('pro', true)} />
-                  Extend Growth Pro trial · Unlimited orders
+                  <input type="radio" name="plan" checked={trial} onChange={() => selectPlan(sub.plan, true)} />
+                  Extend {planName(sub.plan)} trial · Unlimited orders
                 </label>
               )}
             </fieldset>

@@ -103,13 +103,13 @@ function AppContent() {
     activeShift,
     handleLoginSuccess,
     handleLogout,
-    handleShiftAction, syncedPlan
+    handleShiftAction, syncedPlan,syncedLimits
   } = useAppContext();
-  const plan=planFor(syncedPlan);
+  const plan=syncedLimits||planFor(syncedPlan);
   const features=plan.features;
 
   const [requestedTab, setActiveTab] = useState<string>("dashboard");
-  const restricted = (requestedTab==='dashboard' && !features.basicReports) ||
+  const restricted = (requestedTab==='inventory'&&!features.menu&&!features.advancedInventory)||(requestedTab==='dashboard' && !features.basicReports) ||
     (requestedTab==='crm' && !features.crm) || (requestedTab==='ai-reports' && !features.aiCopilot) ||
     (requestedTab==='shifts' && !features.shifts && currentStaff?.role!=='Owner');
   const activeTab = restricted ? 'billing' : requestedTab;
@@ -582,7 +582,7 @@ function AppContent() {
             <POSBilling
               menuItems={menuItems}
               ingredients={features.advancedInventory?ingredients:[]}
-              recipes={features.advancedInventory?recipes:[]}
+              recipes={features.recipes?recipes:[]}
               settings={settings}
               currentStaff={currentStaff}
               onOrderCreated={handleOrderCreated}
@@ -628,10 +628,10 @@ function AppContent() {
           )}
 
           {activeTab === "inventory" && (
-            <InventoryManagement key={plan.label}
+            <InventoryManagement key={JSON.stringify(features)}
               ingredients={features.advancedInventory?ingredients:[]}
               menuItems={menuItems}
-              recipes={features.advancedInventory?recipes:[]}
+              recipes={features.recipes?recipes:[]}
               purchases={purchases}
               settings={settings}
               currentStaff={currentStaff}
@@ -643,7 +643,7 @@ function AppContent() {
           )}
 
           {activeTab === "shifts" && (
-            <StaffShifts key={plan.label}
+            <StaffShifts key={JSON.stringify(features)}
               shifts={features.shifts?shifts:[]}
               activeShift={activeShift}
               onShiftAction={handleShiftAction}
@@ -746,7 +746,7 @@ function AppContent() {
                 setStaffList={setStaffList}
                 menuItems={menuItems}
                 ingredients={features.advancedInventory?ingredients:[]}
-                recipes={features.advancedInventory?recipes:[]}
+                recipes={features.recipes?recipes:[]}
                 orders={orders}
                 customers={features.crm?customers:[]}
                 setCustomers={setCustomers}

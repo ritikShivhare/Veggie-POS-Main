@@ -15,7 +15,9 @@ export default function SyncQueueStatus({tenantId}:{tenantId:string}) {
     setOnline(navigator.onLine);
     setLast(metadata?.lastSyncedAt);
     if(metadata?.lastSyncedAt && Date.now()-Date.parse(metadata.lastSyncedAt)<30000) setWaiting(false);
-    setItems(queue.filter(i=>!["SYNCED","completed"].includes(i.status)));
+    const pending=queue.filter(i=>!["SYNCED","completed"].includes(i.status));
+    ApiClient.queueReading={tenantId,count:pending.length,at:Date.now()};
+    setItems(pending);
   };
   useEffect(()=>{
     const read=()=>refresh().catch(()=>setError("Cannot read local sync data. Keep this tab open."));

@@ -1,3 +1,4 @@
+import {PricingStudio} from "./PricingStudio";
 import {planFor} from '../../../shared/planCatalog';
 import {SubscriptionDesk} from "./SubscriptionDesk";
 import React, { useState, useEffect } from "react";
@@ -393,8 +394,10 @@ export default function SaasAdminDashboard({
         </button>)}
       </nav>
       {activeAdminTab === "billing" && (
+        <PricingStudio tenants={localTenants} session={currentSessionId} refresh={fetchTenants}>
         <SubscriptionDesk tenants={localTenants} session={currentSessionId} loading={isLoading}
           refresh={fetchTenants} error={error} />
+        </PricingStudio>
       )}
       {activeAdminTab === "analytics" && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4" aria-label="Restaurant Analytics">
@@ -640,7 +643,7 @@ export default function SaasAdminDashboard({
             <div><dt className="text-slate-500">Region</dt><dd>{t.region || "Not provided"}</dd></div>
             <div><dt className="text-slate-500">Plan</dt><dd>{planFor(t.plan).label}</dd></div>
             <div><dt className="text-slate-500">Monthly orders</dt><dd>{t.usage?.monthlyOrders ?? "Not available"}</dd></div>
-            <div><dt className="text-slate-500">Staff count</dt><dd>{t.usage?.staffCount ?? "—"} / {planFor(t.plan).staffCount}</dd></div>
+            <div><dt className="text-slate-500">Staff count</dt><dd>{t.usage?.staffCount ?? "—"} / {((t as any).limits||planFor(t.plan)).staffCount}</dd></div>
             <div><dt className="text-slate-500">Trial ends</dt><dd>{(t as any).subscription?.trialEndsAt || "Not available"}</dd></div>
           </dl>
           <p className="text-xs text-slate-500">Read-only details from registered tenant data. No PINs or payment credentials are displayed.</p>
@@ -940,7 +943,7 @@ export default function SaasAdminDashboard({
                       {/* Usage Stats */}
                       <td className="p-4">
                         <div className="text-[11px] text-slate-600 space-y-0.5">
-                          <div>Staff (Owner extra): <span className="font-mono font-bold text-slate-800">{t.usage?.staffCount ?? "—"} / {planFor(t.plan).staffCount}</span></div>
+                          <div>Staff (Owner extra): <span className="font-mono font-bold text-slate-800">{t.usage?.staffCount ?? "—"} / {((t as any).limits||planFor(t.plan)).staffCount}</span></div>
                           <div>Cycle Orders: <span className="font-mono font-bold text-slate-800">{t.usage?.monthlyOrders ?? 0}</span></div>
                         </div>
                       </td>

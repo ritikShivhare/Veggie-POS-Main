@@ -288,9 +288,9 @@ export class SessionService {
       onSubscription?.(subscription);
       const roster=await new StaffRepository().getAll(tenantId) || [];
       const staff=roster.find(s=>s.id===session.userId);
-      if(staff && !hasSeat(staff,roster,subscription.plan)) return null;
+      if(staff && !hasSeat(staff,roster,subscription)) return null;
       if (!staff || !isActiveStaff(staff) || staff.role !== session.role || session.authVersion !== (staff.version || 1)) return null;
-      session.permissions = loginPermissions(staff,subscription.plan);
+      session.permissions = loginPermissions(staff,subscription);
     }
 
     const now = new Date();
@@ -323,7 +323,7 @@ export class SessionService {
     ipAddress: string,
     userAgent: string,
     permissions?: string[],
-    superAdminIdentity?: SuperAdminIdentity
+    superAdminIdentity?: SuperAdminIdentity, browserKey?: string
   ): Promise<UserSession> {
     return this.db.runTransaction(tenantId, async () => {
     const settings = await this.getSecuritySettings(tenantId);
@@ -361,6 +361,13 @@ export class SessionService {
     };
 
     const sessions = await this.getActiveSessions(tenantId);
+    if(tenantId!=='saas-admin'){
+      const cap=(await getSubscription(tenantId)).limits.deviceLimit
+      const devices=new Set(sessions.map((s:any)=>s.browserKey||s.sessionId))
+      const key=browserKey||newSession.sessionId
+      if(cap&&!devices.has(key)&&devices.size>=cap)throw Object.assign(new Error('Device limit reached. Sync and sign out another device first.'),{status:403})
+      if(browserKey)(newSession as any).browserKey=browserKey
+    }
     sessions.push(newSession);
     await this.db.saveObject(tenantId, "system_active_sessions", sessions);
 

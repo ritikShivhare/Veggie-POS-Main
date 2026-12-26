@@ -1,13 +1,15 @@
 import React from "react";
 import { ArrowRight, BookOpen, Download } from "lucide-react";
 import { MARKETING_GUIDES, guideReadTime, type MarketingGuide } from "../../../../shared/marketing-guides";
-import { PLAN_LIMITS } from "../../../../shared/planCatalog";
+import {usePublicPlans} from "../usePublicPlans";
+import { PLAN_LIMITS as fallbackPlans } from "../../../../shared/planCatalog";
 import type { MarketingRoute } from "../types";
 import SiteLink from "../components/SiteLink";
 
 interface Props { guide: MarketingGuide; onNavigate: (route: MarketingRoute) => void; }
 
 export default function GuidePage({ guide, onNavigate }: Props) {
+  const {plans:PLAN_LIMITS,trial}=usePublicPlans();
   const updated = new Date(guide.updatedAt + "T00:00:00Z").toLocaleDateString("en-IN", {
     day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Calcutta"
   });
