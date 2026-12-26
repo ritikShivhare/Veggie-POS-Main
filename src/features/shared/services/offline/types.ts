@@ -108,6 +108,8 @@ export interface OfflineShift extends BaseOfflineRecord {
   role: string;
   startTime: string;
   endTime?: string;
+  scheduledStartTime?: string | null;
+  scheduledEndTime?: string | null;
   status: 'Active' | 'Completed';
   created_at?: string;
 }

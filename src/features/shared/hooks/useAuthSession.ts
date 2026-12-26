@@ -222,18 +222,19 @@ export function useAuthSession({
   };
 
   // Clock In / Clock Out shift actions
-  const shiftStartInFlightRef = useRef(false);
-  const handleShiftAction=async()=>{
-    if(!currentStaff || shiftStartInFlightRef.current) return;
-    shiftStartInFlightRef.current = true;
+  const shiftActionInFlight = useRef(false);
+  const handleShiftAction = async (shiftToClose: Shift | null) => {
+    if(!currentStaff || shiftActionInFlight.current) return;
+    shiftActionInFlight.current = true;
     try {
-      if (activeShift) {
-        await closeDutyShift(activeTenantId, activeShift);
+      if (shiftToClose) {
+        await closeDutyShift(activeTenantId, shiftToClose);
         return;
       }
       const existing = await offlineRepository.getShifts(activeTenantId);
       if(existing.some(s => s.staffId === currentStaff.id && s.status === "Active" && !s.endTime)) {
-        alert("An active duty shift is already saved on this device.");
+        setShifts(existing as Shift[]);
+        alert("Your current duty shift was refreshed. Use Clock Out to end it.");
         return;
       }
       let openingCash=0;
@@ -243,12 +244,12 @@ export function useAuthSession({
       }
       const shift:Shift={id:crypto.randomUUID(),staffId:currentStaff.id,staffName:currentStaff.name,role:currentStaff.role,startTime:new Date().toISOString(),status:"Active",openingCash};
       await offlineRepository.recordShiftOffline(activeTenantId,shift);
-      setShifts([...shifts,shift]);
+      setShifts(await offlineRepository.getShifts(activeTenantId) as Shift[]);
       await OutboxProcessor.triggerDrain(activeTenantId);
     } catch(error:any) {
-      alert(`Shift was not saved: ${error.message}`);
+      alert(error.message || "Could not save your duty shift.");
     } finally {
-      shiftStartInFlightRef.current = false;
+      shiftActionInFlight.current = false;
     }
   };
 

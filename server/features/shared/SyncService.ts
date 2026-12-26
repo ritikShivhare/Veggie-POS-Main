@@ -1,4 +1,3 @@
-import {isActiveStaff} from "../../../src/features/shared/staffStatus";
 import {assertInventoryWritable,getSubscription} from '../billing/SubscriptionLifecycle';
 import {getUnitConversionRatio,getUnitDefinition} from '../../../src/features/shared/utils/unitConversion';
 import {stockShortages,inventoryAccounting,INVENTORY_ACCOUNTING} from '../inventory/InventoryAccounting';
@@ -22,15 +21,8 @@ export class SyncService {
   constructor(private menuRepo:MenuRepository,private ingredientRepo:IngredientRepository,private recipeRepo:RecipeRepository,private staffRepo:StaffRepository,private orderRepo:OrderRepository,private customerRepo:CustomerRepository,private purchaseRepo:PurchaseRepository,private shiftRepo:ShiftRepository,private settingsRepo:SettingsRepository) {}
   async getFullState(tenantId:string):Promise<any> {
     await getSubscription(tenantId);
-    const values=await Promise.all([this.menuRepo.getAll(tenantId),this.ingredientRepo.getAll(tenantId),this.recipeRepo.getAll(tenantId),this.staffRepo.getAll(tenantId),this.orderRepo.getAll(tenantId),this.customerRepo.getAll(tenantId),this.purchaseRepo.getAll(tenantId),this.shiftRepo.getAll(tenantId),this.settingsRepo.get(tenantId),this.db.getObject<Record<string,any>>(tenantId,'order_service_state')]);
-    // Repair duty records left open by staff removals made before automatic closure.
-    const inactive = new Set((values[3] || []).filter(s => !isActiveStaff(s)).map(s => s.id));
-    if ((values[7] || []).some(s => s.status === "Active" && inactive.has(s.staffId))) {
-      values[7] = await this.db.runTransaction(tenantId, async trx => {
-        await this.shiftRepo.closeInactive(tenantId, await this.staffRepo.getAll(tenantId) || [], trx);
-        return this.shiftRepo.getAll(tenantId);
-      });
-    }
+    const roster = this.staffRepo.getAll(tenantId);
+    const values=await Promise.all([this.menuRepo.getAll(tenantId),this.ingredientRepo.getAll(tenantId),this.recipeRepo.getAll(tenantId),roster,this.orderRepo.getAll(tenantId),this.customerRepo.getAll(tenantId),this.purchaseRepo.getAll(tenantId),roster.then(staff => this.shiftRepo.getDutyLogs(tenantId, staff || [])),this.settingsRepo.get(tenantId),this.db.getObject<Record<string,any>>(tenantId,'order_service_state')]);
     values[4]=(values[4] as any[] || []).map(order=>({...order,...(order.running ? {servedAt:order.running.batches.every((b:any)=>['Served','Cancelled'].includes(b.status))?order.running.batches.at(-1)?.servedAt:undefined} : ((values[9] as any)?.[order.id] || {}))}));
     const shortages=await stockShortages(tenantId);
     values[1]=(values[1] as any[] || []).map(ingredient=>({...ingredient,untrackedConsumption:shortages.find(s=>s.ingredientId===ingredient.id)?.quantity || 0}));
