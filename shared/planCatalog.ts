@@ -27,6 +27,7 @@ function plan(
     ],
     features: {
       posTerminal: true,
+      offlineBilling: paid,
       menu: true,
       basicReports: paid,
       advancedInventory: paid,
@@ -54,6 +55,7 @@ export const PLAN_LIMITS = {
   ]),
   pro: plan("pro", "Growth Pro", 499, 3, [
     "Everything in Free",
+    "Offline Billing",
     "Dashboard & sales reports",
     "Inventory & recipes",
     "Auto stock deduction",
@@ -62,6 +64,7 @@ export const PLAN_LIMITS = {
   ]),
   enterprise: plan("enterprise", "Business Elite", 999, 15, [
     "Everything in Pro",
+    "Offline Billing",
     "Staff management & permissions",
     "Attendance & shifts",
     "Cashier closing",
@@ -80,6 +83,7 @@ export function fixedPermissions(role: string, paid: boolean) {
 }
 
 export const featureNames = {
+  offlineBilling: "Offline Billing",
   menu: "Menu management",
   basicReports: "Dashboard & sales reports",
   advancedInventory: "Inventory",
@@ -102,13 +106,13 @@ export const dependencies = {
   comparativeAnalytics: "basicReports",
   aiCopilot: "basicReports",
 };
-export type Plan = typeof PLAN_LIMITS.free;
+export type Plan = typeof PLAN_LIMITS.free & { offlineUntil?: string };
 export const ids = Object.keys(PLAN_LIMITS) as PlanId[];
 export function normalizePlan(id: PlanId, input: Plan): Plan {
   const base = PLAN_LIMITS[id],
     features = { ...base.features };
   for (const k of Object.keys(featureNames))
-    (features as any)[k] = input.features[k] === true;
+    (features as any)[k] = (input.features[k] ?? base.features[k]) === true;
   for (const [k, parent] of Object.entries(dependencies))
     if (!features[parent]) features[k] = false;
   const { staffCount, deviceLimit } = input;

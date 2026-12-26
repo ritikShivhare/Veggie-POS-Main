@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
+import {PlanContext} from '../src/features/shared/context/PlanContext';
+import {PLAN_LIMITS} from '../shared/planCatalog';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {expect,it,vi} from 'vitest';
@@ -43,7 +45,7 @@ it('takes an offline KOT through service, prints cash once and replays on reconn
      await vi.waitFor(async()=>expect((await get()).running.batches[0].status).toBe(status));
    }
    const bill=await get();
-   await act(async()=>root.render(<POSBilling activeTenant={{tenantId,name:'Test'}} menuItems={[item.menuItem]} ingredients={[]} recipes={[]} settings={settings} currentStaff={{id:'owner',role:'Owner',name:'Owner',pin:'',permissions:['billing']}} orders={[bill]} onOrderCreated={vi.fn()} onUpdateIngredients={vi.fn()} onUpdateOrderStatus={vi.fn()} customers={[]} setCustomers={vi.fn()}/>));
+   await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.pro}><POSBilling activeTenant={{tenantId,name:'Test'}} menuItems={[item.menuItem]} ingredients={[]} recipes={[]} settings={settings} currentStaff={{id:'owner',role:'Owner',name:'Owner',pin:'',permissions:['billing']}} orders={[bill]} onOrderCreated={vi.fn()} onUpdateIngredients={vi.fn()} onUpdateOrderStatus={vi.fn()} customers={[]} setCustomers={vi.fn()}/></PlanContext.Provider>));
    await click(host.querySelector('#pos-subtab-billing'));
    await click(host.querySelector('#pos-settle-btn-bill'));
    const cash=document.querySelector('#settlement-cash')!;

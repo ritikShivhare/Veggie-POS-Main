@@ -1,3 +1,4 @@
+import {requireBillingAccess} from '../services/billingAccess';
 import {businessDay,paidDate,paidSummary,isPaidBill} from '../../../../shared/reporting';
 import {money,decimalMultiply,sumMoney} from '../../../../shared/decimal';
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -580,6 +581,8 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   // Global order creation handler
   // POS write operations commit to IndexedDB first; UI does NOT wait for cloud API
   const handleOrderCreated=async(newOrder:Order)=>{
+    if (!newOrder.managerPin || newOrder.appendToOrderId)
+      await requireBillingAccess(activeTenantId,syncedPlan?access?.limits:undefined);
     if(newOrder.appendToOrderId) {
       await offlineRepository.recordAddonOffline(activeTenantId,newOrder.appendToOrderId,newOrder.id,newOrder.items,newOrder.expectedVersion || 1);
       setOrders(await offlineRepository.getOrders(activeTenantId) as Order[]);
@@ -605,6 +608,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
       if(!response.ok || !result.success) throw new Error(result.message || "Failed to refresh cancellation.");
       await offlineRepository.putOrder(activeTenantId,result.data);setOrders(prev=>prev.map(o=>o.id===orderId?result.data:o));return;
     }
+    if(paymentMethod) await requireBillingAccess(activeTenantId,syncedPlan?access?.limits:undefined);
     await offlineRepository.recordPaymentOffline(activeTenantId,orderId,{status,paymentMethod,paidAt,cashReceived});
     // Payment is queued, not settled: do not mark Paid in React state until
     // the canonical server response arrives via the offline sync event.

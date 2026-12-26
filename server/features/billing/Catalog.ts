@@ -20,8 +20,20 @@ type Version = {
 };
 type Store = { revision: number; versions: Version[]; draft?: Config };
 export async function catalog(): Promise<Store> {
+  const stored = await db().readPricingPolicy<Store>();
+  if (stored) {
+    // Read old drafts, scheduled plans and rollback snapshots without rewriting history.
+    for (const config of [...stored.versions.map(v => v.config), stored.draft]) {
+      if (!config) continue;
+      for (const id of ids) {
+        if (config.plans[id].features.offlineBilling === undefined)
+          config.plans[id] = normalizePlan(id, config.plans[id]);
+      }
+    }
+    return stored;
+  }
   return (
-    (await db().readPricingPolicy<Store>()) || {
+    {
       revision: 0,
       versions: [
         {
@@ -157,7 +169,7 @@ export function offer(s: Store, id: PlanId, sub: any) {
     !sub.trialEndsAt &&
     Date.parse(sub.accessStartedAt || "1970-01-01") < current.at
   )
-    return sub.limits || sub.terms?.plan || defaults.plans[id];
+    return normalizePlan(id, sub.limits || sub.terms?.plan || defaults.plans[id]);
   return current.config.plans[id];
 }
 export async function effective(tenant: string, sub: any) {

@@ -69,5 +69,6 @@ export function syncView(state: any, plan: any) {
       ...s,
       permissions: loginPermissions(s, plan),
     }));
-  return { ...state, plan: plan.plan, limits: plan.limits };
+  const offlineUntil = plan.plan === "free" ? undefined : plan.trialEndsAt || plan.paidUntil;
+  return { ...state, plan: plan.plan, limits: { ...plan.limits, offlineUntil } };
 }

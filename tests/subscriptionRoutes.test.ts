@@ -131,3 +131,16 @@ it('publishes one public, POS and backend policy without exposing drafts or coup
  const trial=await startTrial(tenant);expect(trial.plan).toBe('enterprise')
  expect(Date.parse(trial.trialEndsAt!)-Date.parse(trial.accessStartedAt!)).toBe(7*86400000)
 })
+
+it('checks online-only sessions and delivers server-approved offline access until paid expiry',async()=>{
+ expect((await fetch(base+'/billing/online-check')).status).toBe(401)
+ expect((await (await request('/billing/online-check')).json()).tenantId).toBe(tenant)
+ expect((await (await request('/sync')).json()).data.limits.features.offlineBilling).toBe(false)
+ const paidUntil=new Date(Date.now()+86400000).toISOString()
+ for(const plan of ['pro','enterprise'] as const){
+  await saveSubscription(tenant,{plan,status:'active',isReadOnly:false,paidUntil})
+  const limits=(await (await request('/sync')).json()).data.limits
+  expect(limits.features.offlineBilling).toBe(true)
+  expect(limits.offlineUntil).toBe(paidUntil)
+ }
+})

@@ -1,3 +1,4 @@
+import {OfflineBillingNotice} from './OfflineBillingNotice';
 import {usePlan} from '../shared/context/PlanContext';
 import DishImage from "../../components/DishImage";
 import {registerBills} from '../../../shared/reporting';
@@ -581,6 +582,7 @@ export default function POSBilling({
       {/* LEFT PANEL: Menu Catalog or Active Billing Desk */}
       <div className="flex-1 flex flex-col p-4 sm:p-6 overflow-hidden pb-24 lg:pb-6">
 
+        <OfflineBillingNotice/>
         {/* Navigation Subtabs: Take New Order vs Settle Served Bills */}
         <div className="flex bg-slate-100 p-1 rounded-2xl gap-1 mb-5 shrink-0 border border-slate-200/50">
           <button
@@ -1436,6 +1438,8 @@ export default function POSBilling({
       {showPaymentModal && !billingOrder?.running && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-xl text-slate-800">
+            <OfflineBillingNotice/>
+            {checkoutError&&<p role="alert" className="text-sm text-rose-700">{checkoutError}</p>}
             <h3 className="text-lg font-display font-bold text-slate-800 mb-1">Process Payment</h3>
             <p className="text-xs text-slate-500 mb-6 font-medium">Select payment method to complete order settlement.</p>
 

@@ -7,6 +7,11 @@ import {createPaymentLink,listPaymentLinks,reconcilePayment,processCashfreeEvent
 import {verifyCashfreeSignature} from '../server/features/billing/CashfreeClient';
 import {catalog,active,offer,quote} from '../server/features/billing/Catalog'
 const router=express.Router();
+router.get('/billing/online-check',authMiddleware,(req,res)=>{
+  const {tenantId,subscription}=req as any;
+  if(subscription.isReadOnly)return res.status(403).json({error:'READ_ONLY'});
+  res.set('Cache-Control','private, no-store').json({tenantId});
+});
 router.post('/billing/quote',authMiddleware,requireRole('Owner'),async(req,res)=>{
  try{const {plan,coupon}=req.body
  if(!['pro','enterprise'].includes(plan))return res.status(400).json({message:'Select a paid plan'})

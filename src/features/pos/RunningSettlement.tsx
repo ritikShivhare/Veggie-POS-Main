@@ -1,3 +1,5 @@
+import {OfflineBillingNotice} from './OfflineBillingNotice';
+import {requireBillingAccess} from '../shared/services/billingAccess';
 import {usePlan} from '../shared/context/PlanContext';
 import {displayOrderNumber} from '../../../shared/orderNumber';
 import React,{useEffect,useRef,useState} from 'react';
@@ -12,7 +14,8 @@ import {Banknote,CheckCircle2,Crown} from 'lucide-react';
 import QRCode from 'qrcode';
 
 export function RunningSettlement({order,settings,customers,tenantId,tenantVpa,tenantName,onClose,onPaid,onCashSaved}:{order:Order;settings:InventorySettings;customers:{id:string;loyaltyPoints:number}[];tenantId:string;tenantVpa?:string;tenantName?:string;onClose:()=>void;onPaid:(order:Order)=>void;onCashSaved?:(order:Order)=>void}) {
-  const {features}=usePlan();
+  const plan=usePlan();
+  const {features}=plan;
  const [discountType,setDiscountType]=useState<'amount'|'percent'>('amount');
  const [preset,setPreset]=useState('0'),[custom,setCustom]=useState(''),[reason,setReason]=useState(''),[pin,setPin]=useState(''),[redeem,setRedeem]=useState(false);
  const [method,setMethod]=useState<'Cash'|'UPI'>('Cash'),[cash,setCash]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[qr,setQr]=useState('');
@@ -46,6 +49,7 @@ export function RunningSettlement({order,settings,customers,tenantId,tenantVpa,t
     if(discount.value>0||redeem)throw new Error('Discount approval and loyalty redemption need an online connection.');
     if(pending.some(q=>['conflict','validation_error','auth_error'].includes(q.status)))
       throw new Error('Resolve the sync error before taking payment.');
+    await requireBillingAccess(tenantId,plan);
     const saved=await offlineRepository.recordPaymentOffline(tenantId,order.id,{
       status:'Completed',paymentMethod:method,cashReceived:method==='Cash'?Number(cash):undefined,
       expectedTotal:totals.total
@@ -72,6 +76,7 @@ export function RunningSettlement({order,settings,customers,tenantId,tenantVpa,t
  const title=`Collect & Settle Bill #${displayOrderNumber(order.orderNumber)}`;
  return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}} title={title} className="max-w-lg bg-slate-50" headerContent={<p className="flex min-h-11 items-center justify-center gap-2 pl-11 text-sm font-bold text-slate-800"><Crown aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-600"/><span className="break-words">{tenantName || 'Aatmyam Pos'}</span></p>} footer={<button type="submit" form="running-settlement-form" id="running-confirm-payment" disabled={busy||!valid||aboveHardCap} className="min-h-11 w-full rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 px-4 py-3 font-semibold text-white shadow-sm disabled:opacity-50">{busy?'Confirming payment…':'Settle & Print Receipt'}</button>}>
   <form id="running-settlement-form" onSubmit={submit}>
+   <OfflineBillingNotice/>
    <fieldset disabled={busy} className="min-w-0 space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-base font-bold text-slate-900">{title}</h3><div className="flex flex-wrap gap-2 text-xs font-semibold"><span className="rounded-md bg-emerald-100 px-2 py-1 text-emerald-800">{order.type}</span>{order.tableNo&&<span className="rounded-md bg-slate-200 px-2 py-1 text-slate-700">Table: {order.tableNo}</span>}</div></div>
    {order.customerName&&<p className="text-xs text-slate-600">Guest: {order.customerName}</p>}

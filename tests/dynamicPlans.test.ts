@@ -136,3 +136,22 @@ it("uses only approved public highlights with dependencies enforced", () => {
     );
   }
 });
+
+it("upgrades legacy catalog, draft and paid terms without overriding a published opt-out",async()=>{
+  for(const id of ['free','pro','enterprise']) delete config.plans[id].features.offlineBilling
+  db.objectsByTenant['saas-admin'].pricing_versions_v1={revision:4,versions:[{config,at:0,mode:'renewal'}],draft:config}
+  const store=await catalog()
+  expect(store.draft?.plans.pro.features.offlineBilling).toBe(true)
+  expect((await published()).plans.free.features.offlineBilling).toBe(false)
+  await activatePaidPlan(t,'pro',new Date().toISOString(),'old',{id:'pro',start:0,issued:0,plan:config.plans.pro})
+  expect((await getSubscription(t)).limits.features.offlineBilling).toBe(true)
+  config=structuredClone(store.draft!)
+  config.plans.pro.features.offlineBilling=false
+  vi.advanceTimersByTime(1000)
+  await publish()
+  expect((await published()).plans.pro.highlights).not.toContain('Offline Billing')
+  expect((await published()).plans.enterprise.highlights.filter(h=>h==='Offline Billing')).toHaveLength(1)
+  expect((await getSubscription(t)).limits.features.offlineBilling).toBe(true)
+  await publish({mode:'immediate'})
+  expect((await getSubscription(t)).limits.features.offlineBilling).toBe(false)
+})
