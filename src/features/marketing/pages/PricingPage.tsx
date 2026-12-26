@@ -8,13 +8,15 @@ import {
   ChevronUp,
   ShieldCheck
 } from "lucide-react";
-import { PLAN_LIMITS } from "../../../../shared/planCatalog";
+import {usePublicPlans} from "../usePublicPlans";
+import { PLAN_LIMITS as fallbackPlans } from "../../../../shared/planCatalog";
 
 interface PricingPageProps {
   onNavigate: (route: MarketingRoute) => void;
 }
 
 export default function PricingPage({ onNavigate }: PricingPageProps) {
+  const {plans:PLAN_LIMITS,trial}=usePublicPlans();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const plans = [
@@ -30,7 +32,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
   const faqs = [
     {
       q: "How is the listed price billed?",
-      a: `Growth Pro costs ₹${PLAN_LIMITS.pro.price} and Business Elite costs ₹${PLAN_LIMITS.enterprise.price} per outlet for 30 days, including all charges. Eligible restaurants can try Growth Pro once for 14 days.`
+      a: `Growth Pro costs ₹${PLAN_LIMITS.pro.price} and Business Elite costs ₹${PLAN_LIMITS.enterprise.price} per outlet for 30 days, including all charges. ${trial.enabled?'Eligible restaurants can try '+PLAN_LIMITS[trial.plan].label+' once for '+trial.days+' days.':''}`
     },
     {
       q: "Is there an order limit?",
@@ -183,7 +185,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
             })}
           </div>
           <p className="mt-8 text-sm text-[#5A6056] leading-relaxed">
-            Business Elite includes up to 5 completed AI reports per day when configured. The daily allowance resets at midnight IST.
+            Plans with AI reporting enabled support up to 5 completed reports per day when configured.
           </p>
 
         </div>
