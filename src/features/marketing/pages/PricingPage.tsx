@@ -18,34 +18,23 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const plans = [
-    { id: "free", tagline: "For one outlet getting started.", popular: false, ctaText: "Request a walkthrough" },
-    { id: "pro", tagline: "For a single outlet with more staff and orders.", popular: true, ctaText: "Request a walkthrough" },
-    { id: "enterprise", tagline: "Higher usage limits for one outlet.", popular: false, ctaText: "Contact us about this plan" }
+    { id: "free", popular: false, ctaText: "Request a walkthrough" },
+    { id: "pro", popular: true, ctaText: "Request a walkthrough" },
+    { id: "enterprise", popular: false, ctaText: "Contact us about this plan" }
   ].map((display) => {
     const plan = PLAN_LIMITS[display.id as keyof typeof PLAN_LIMITS];
-    const features = display.id === "free" ? [
-      `Owner + ${plan.staffCount} active staff`,
-      `${plan.monthlyOrders} orders per 30-day cycle`,
-      "POS terminal",
-      "Basic sales reports",
-      "One outlet per restaurant"
-    ] : [
-      `Owner + ${plan.staffCount} active staff accounts`,
-      plan.monthlyOrders < 0 ? "Unlimited orders, subject to fair use" : `Up to ${plan.monthlyOrders} orders in 30 days`,
-      "Billing, basic sales reports, ingredients, recipes and stock tracking",
-      plan.features.dedicatedSupport ? "AI reports as described below, plus dedicated support" : "AI reports as described below"
-    ];
+    const features = plan.highlights;
     return { ...display, name: plan.label, monthlyPrice: plan.price, features };
   });
 
   const faqs = [
     {
       q: "How is the listed price billed?",
-      a: `Pro ₹${PLAN_LIMITS.pro.price.toLocaleString("en-IN")} and Elite ₹${PLAN_LIMITS.enterprise.price.toLocaleString("en-IN")} are all-inclusive prices for a 30-day subscription. Eligible restaurants can start a one-time 14-day trial with Owner + 10 staff, 250 orders, full inventory and 5 successful AI reports/day on a configured provider.`
+      a: `Growth Pro costs ₹${PLAN_LIMITS.pro.price} and Business Elite costs ₹${PLAN_LIMITS.enterprise.price} per outlet for 30 days, including all charges. Eligible restaurants can try Growth Pro once for 14 days.`
     },
     {
-      q: "What counts toward the order allowance?",
-      a: `Every new order you create counts towards your 30-day allowance, even if it has not been paid. Pro includes ${PLAN_LIMITS.pro.monthlyOrders} orders. At 20 new orders a day, you would create 600 in 30 days, which exceeds that allowance. Check Billing for your usage and period dates before a busy service. New orders can be blocked once the allowance is reached.`
+      q: "Is there an order limit?",
+      a: "All plans include unlimited orders. Choose based on the features and staff logins you need. The owner has a separate login."
     },
     {
       q: "Does a UPI QR automatically verify a customer payment?",
@@ -85,7 +74,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
               <span className="text-[#6E8F45] italic">One outlet per plan.</span>
             </h1>
             <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
-              Aatmyam Pos is in early access. Choose a plan for your restaurant outlet and review the staff and order allowances below. Each subscription period is 30 days.
+              Unlimited orders on every plan. Choose the tools and staff access your outlet needs.
             </p>
 
             <div className="pt-4 text-xs font-mono text-[#787F74]">
@@ -114,20 +103,20 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
                 >
                   {plan.popular && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#6E8F45] text-[#FBF9F5] px-4 py-1 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase shadow-sm">
-                      For more staff and orders
+                      Most popular
                     </div>
                   )}
 
                   <div className="space-y-6">
                     <div className="space-y-2">
                       <h2 className="font-serif text-2xl font-bold">{plan.name}</h2>
-                      <p
-                        className={`text-xs leading-relaxed ${
-                          plan.popular ? "text-[#A6AEA0]" : "text-[#5A6056]"
-                        }`}
-                      >
-                        {plan.tagline}
-                      </p>
+
+
+
+
+
+
+
                     </div>
 
                     {/* Price display */}
@@ -141,7 +130,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
                             plan.popular ? "text-[#A6AEA0]" : "text-[#787F74]"
                           }`}
                         >
-                          / outlet / 30 days
+                          {activePrice ? '/ 30 days' : 'Forever'}
                         </span>
                       </div>
                       <p
@@ -149,7 +138,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
                           plan.popular ? "text-[#84A955]" : "text-[#567234]"
                         }`}
                       >
-                        All-inclusive • 30-day cycle
+                        {activePrice ? 'All charges included' : 'No subscription fee'}
                       </p>
                     </div>
 
@@ -194,7 +183,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
             })}
           </div>
           <p className="mt-8 text-sm text-[#5A6056] leading-relaxed">
-            Up to 5 completed AI reports a day once AI reports are available on your account. The daily allowance resets at midnight, India time.
+            Business Elite includes up to 5 completed AI reports per day when configured. The daily allowance resets at midnight IST.
           </p>
 
         </div>
@@ -250,7 +239,7 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
 
           <div className="pt-8 text-center">
             <p className="text-xs text-[#787F74]">
-              Need help checking order volume, devices or the current setup?
+              Need help choosing a plan or checking your device setup?
             </p>
             <SiteLink
               href="/contact" onNavigate={() => onNavigate("/contact")}

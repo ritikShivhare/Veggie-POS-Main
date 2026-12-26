@@ -222,7 +222,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
 
                 <div className="flex items-center justify-between p-3 bg-[#181A18] rounded-xl border border-[#2E332D] text-[#A6AEA0]">
                   <div className="flex items-center gap-2">
-                    <span>3. Pro plan price: ₹999 for 30 days</span>
+                    <span>3. Pro plan price: ₹{PLAN_LIMITS.pro.price} for 30 days</span>
                   </div>
                   <span className="font-bold text-[#E57373]">
                     -{formatCurrency(estimatedSaaSMonthlyCost)}

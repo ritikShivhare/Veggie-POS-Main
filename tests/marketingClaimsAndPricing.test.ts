@@ -14,8 +14,10 @@ describe("marketing claims and pricing", () => {
     expect(pricingPage).toContain("from \"../../../../shared/planCatalog\"");
     expect(pricingPage).toContain("PLAN_LIMITS");
     expect(backendPlans).toBe(PLAN_LIMITS);
-    expect(catalog).toContain('price: 999');
-    expect(catalog).toContain('price: 1999');
+    expect(Object.values(PLAN_LIMITS).map(p=>p.price)).toEqual([0,499,999]);
+    expect(Object.values(PLAN_LIMITS).every(p=>p.monthlyOrders===-1)).toBe(true);
+    expect(Object.values(PLAN_LIMITS).map(p=>p.staffCount)).toEqual([1,3,15]);
+    expect(Object.values(PLAN_LIMITS).flatMap(p=>p.highlights).join(" ")).not.toMatch(/start billing|manage your|running bills|multi-device sync|purchase management|AI business reports|overtime calculation/i);
     expect(pricingPage).not.toMatch(/annualBilling|annualPrice|Save 20%/);
     expect(pricingPage).not.toMatch(/monthlyPrice:\s*(1999|3499)/);
   });

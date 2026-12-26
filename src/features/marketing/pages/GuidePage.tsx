@@ -37,11 +37,11 @@ export default function GuidePage({ guide, onNavigate }: Props) {
             <h2 id="published-plan-prices" className="font-serif text-2xl sm:text-3xl text-[#181A18]">Published Aatmyam plans for one outlet</h2>
             <div className="overflow-x-auto rounded-2xl border border-[#EAE5DA]">
               <table className="w-full text-left text-xs sm:text-sm">
-                <caption className="sr-only">Software prices and allowances per 30-day cycle</caption>
-                <thead className="bg-[#F4F0E8]"><tr>{["Plan", "Price / 30 days", "Active staff", "Order allowance"].map(label => <th key={label} scope="col" className="px-4 py-3 font-bold">{label}</th>)}</tr></thead>
+                <caption className="sr-only">Software prices and limits for each 30-day period</caption>
+                <thead className="bg-[#F4F0E8]"><tr>{["Plan", "Price", "Active staff", "Orders"].map(label => <th key={label} scope="col" className="px-4 py-3 font-bold">{label}</th>)}</tr></thead>
                 <tbody>{Object.values(PLAN_LIMITS).map(plan => <tr key={plan.label} className="border-t border-[#EAE5DA]">
                   <th scope="row" className="px-4 py-3 font-semibold">{plan.label}</th>
-                  <td className="px-4 py-3">₹{plan.price.toLocaleString("en-IN")}</td>
+                  <td className="px-4 py-3">₹{plan.price} {plan.price ? "/ 30 days" : "Forever"}</td>
                   <td className="px-4 py-3">Owner + {plan.staffCount}</td>
                   <td className="px-4 py-3">{plan.monthlyOrders < 0 ? "Unlimited (fair use)" : plan.monthlyOrders}</td>
                 </tr>)}</tbody>
