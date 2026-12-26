@@ -4,6 +4,9 @@ const publicApis = new Set(['/api/leads/walkthrough', '/api/copilot-chat']);
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/demo' || url.pathname === '/demo/') {
+      return Response.redirect(url.origin + '/contact/' + url.search, 308);
+    }
     if (/^\/(login|signup|terminal)\/?$/.test(url.pathname)) {
       return Response.redirect(renderOrigin + url.pathname.replace(/\/$/, '') + url.search, 302);
     }

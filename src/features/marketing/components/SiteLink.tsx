@@ -1,4 +1,5 @@
 import React from "react";
+import { canonicalMarketingHref } from "../../../../shared/marketing-seo";
 
 type Props = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   onNavigate: () => void;
@@ -9,11 +10,13 @@ export default function SiteLink({
   onNavigate,
   onClick,
   children,
+  href,
   ...props
 }: Props) {
   return (
     <a
       {...props}
+      href={canonicalMarketingHref(href)}
       onClick={(event) => {
         onClick?.(event);
         if (

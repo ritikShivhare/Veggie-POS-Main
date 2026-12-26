@@ -2,6 +2,7 @@ import SiteLink from "./SiteLink";
 import React, { useState, useEffect } from "react";
 import { MarketingRoute } from "../types";
 import BrandLogo from "../../shared/components/BrandLogo";
+import { FOOD_COST_PATH } from "../../../../shared/marketing-growth";
 import {
   Menu,
   X,
@@ -27,6 +28,10 @@ export default function MarketingNav({
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [currentRoute]);
+
+  useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20);
     };
@@ -38,6 +43,7 @@ export default function MarketingNav({
     { label: "Product", route: "/product" },
     { label: "Solutions", route: "/solutions" },
     { label: "ROI Calculator", route: "/roi" },
+    { label: "Food Cost", route: FOOD_COST_PATH },
     { label: "Pricing", route: "/pricing" },
     { label: "About", route: "/about" },
     { label: "Resources", route: "/resources" }
@@ -68,7 +74,7 @@ export default function MarketingNav({
           </SiteLink>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1 bg-[#F4F0E8] px-3 py-1.5 rounded-full border border-[#EAE5DA]">
+          <nav className="hidden xl:flex items-center gap-1 bg-[#F4F0E8] px-3 py-1.5 rounded-full border border-[#EAE5DA]">
             {navLinks.map((link) => {
               const isActive = currentRoute === link.route;
               return (
@@ -109,7 +115,7 @@ export default function MarketingNav({
           </div>
 
           {/* Mobile Hamburger Toggle */}
-          <div className="flex lg:hidden items-center gap-2">
+          <div className="flex xl:hidden items-center gap-2">
             <SiteLink href="/login"
               onNavigate={onOpenLogin}
               className="sm:hidden inline-flex items-center px-3 py-1.5 text-xs font-bold text-[#181A18] bg-[#F4F0E8] rounded-lg border border-[#EAE5DA]"
@@ -121,6 +127,7 @@ export default function MarketingNav({
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2.5 rounded-xl bg-[#F4F0E8] text-[#181A18] border border-[#EAE5DA] hover:bg-[#EAE5DA] transition cursor-pointer"
               aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
               id="mobile-nav-toggle-btn"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -131,7 +138,7 @@ export default function MarketingNav({
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#FBF9F5] border-b border-[#EAE5DA] px-4 pt-3 pb-6 space-y-2 shadow-xl animate-in slide-in-from-top-2 duration-200">
+        <div className="xl:hidden bg-[#FBF9F5] border-b border-[#EAE5DA] px-4 pt-3 pb-6 space-y-2 shadow-xl animate-in slide-in-from-top-2 duration-200">
           <div className="space-y-1">
             {navLinks.map((link) => {
               const isActive = currentRoute === link.route;

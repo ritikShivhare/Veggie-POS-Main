@@ -56,12 +56,12 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 it("serves page-specific content and metadata before JavaScript runs", async () => {
-  const res = await fetch(base + "/pricing");
+  const res = await fetch(base + "/pricing/", { redirect: "manual" });
   expect(res.status).toBe(200);
   const doc = new JSDOM(await res.text()).window.document;
   expect(doc.querySelector("h1")?.textContent).toBe("Subscription pricing");
   expect(doc.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
-    SITE_ORIGIN + "/pricing",
+    SITE_ORIGIN + "/pricing/",
   );
   expect(res.headers.get("x-robots-tag")).toBeNull();
 });
@@ -108,10 +108,10 @@ it.each([
   expect(res.headers.get("content-type")).toContain(type);
   expect(await res.text()).not.toContain("<html");
 });
-it("redirects trailing-slash documents and preserves immutable asset caching", async () => {
-  const redirect = await fetch(base + "/pricing/", { redirect: "manual" });
+it("redirects public documents to trailing slashes and preserves immutable asset caching", async () => {
+  const redirect = await fetch(base + "/pricing?utm_source=qa", { redirect: "manual" });
   expect(redirect.status).toBe(301);
-  expect(redirect.headers.get("location")).toBe("/pricing");
+  expect(redirect.headers.get("location")).toBe("/pricing/?utm_source=qa");
   const asset = await fetch(base + "/assets/app-12345678.js");
   expect(asset.status).toBe(200);
   expect(asset.headers.get("cache-control")).toContain("immutable");
@@ -133,12 +133,17 @@ it("normalizes generated index aliases and keeps private query variants out of t
     redirect: "manual",
   });
   expect(canonical.status).toBe(301);
-  expect(canonical.headers.get("location")).toBe("/pricing");
+  expect(canonical.headers.get("location")).toBe("/pricing/");
   const res = await fetch(base + "/pricing/index.html?token=SECRET");
   expect(res.headers.get("x-robots-tag")).toContain("noindex");
   const doc = new JSDOM(await res.text()).window.document;
   expect(doc.querySelector("#root")?.textContent).toBe("");
   expect(doc.head.innerHTML).not.toContain("SECRET");
   const slash = await fetch(base + "//pricing", { redirect: "manual" });
-  expect(slash.headers.get("location")).toBe("/pricing");
+  expect(slash.headers.get("location")).toBe("/pricing/");
+});
+it.each(["/demo", "/demo/"])("sends %s to the existing demo form without dropping attribution", async (url) => {
+  const res = await fetch(base + url + "?utm_source=calculator", { redirect: "manual" });
+  expect(res.status).toBe(301);
+  expect(res.headers.get("location")).toBe("/contact/?utm_source=calculator");
 });

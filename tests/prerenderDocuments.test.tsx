@@ -5,7 +5,7 @@ import { it, expect } from "vitest";
 import { JSDOM } from "jsdom";
 import { generatePublicDocuments } from "../scripts/seo-documents";
 import { renderMarketingPage } from "../src/entry-marketing";
-import { PUBLIC_PAGES } from "../shared/marketing-seo";
+import { getPageSeo, publicPagePath, PUBLIC_PAGES, SITE_ORIGIN } from "../shared/marketing-seo";
 it("generates real public content without JS while retaining an empty private shell", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "aatmyam-prerender-"));
   try {
@@ -30,6 +30,12 @@ it("generates real public content without JS while retaining an empty private sh
       expect(
         doc.querySelector('script[src="/assets/client.js"]'),
       ).not.toBeNull();
+      expect(doc.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(SITE_ORIGIN + publicPagePath(page.path));
+      for (const link of doc.querySelectorAll('a[href^="/"]')) {
+        const href = link.getAttribute("href")!;
+        const target = getPageSeo(href);
+        if (target.indexable) expect(href.split(/[?#]/, 1)[0]).toBe(target.canonicalPath);
+      }
       titles.push(doc.title);
     }
     expect(new Set(titles).size).toBe(PUBLIC_PAGES.length);
