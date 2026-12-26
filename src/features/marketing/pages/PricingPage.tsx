@@ -56,7 +56,9 @@ export default function PricingPage({ onNavigate }: PricingPageProps) {
     },
     {
       q: "What happens if our restaurant internet disconnects during service?",
-      a: "If the device is already set up and you are signed in, some order-taking tasks can continue during a short internet outage. You need internet to sign in, manage your account or activate a paid plan. When the connection returns, check that your recent orders and payments have been saved. Practise this on your own device before using it during service."
+      a: Object.values(PLAN_LIMITS).some(p=>p.features.offlineBilling)
+        ? "Offline Billing is available on " + Object.values(PLAN_LIMITS).filter(p=>p.features.offlineBilling).map(p=>p.label).join(" and ") + ". Sign in and sync first. During a short outage you can save orders and record cash payments. Reconnect to sync across devices. Verify UPI payments separately."
+        : "Connect to the internet before taking orders or payments."
     }
   ];
 
