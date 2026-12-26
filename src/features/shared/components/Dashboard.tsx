@@ -1,3 +1,4 @@
+import {usePlan} from '../context/PlanContext';
 import {businessDay,paidDate,salesBeforeTax,businessWallTime} from '../../../../shared/reporting';
 import {money,sumMoney,decimalDivide} from '../../../../shared/decimal';
 import { displayOrderNumber } from "../../../../shared/orderNumber";
@@ -428,6 +429,7 @@ export default function Dashboard({
     };
   }, [selectedPeriod, customStartDate, customEndDate, allOrdersCombined]);
 
+  const {features}=usePlan();
   const analyticsMetrics = [
     { label: "Net Sales", value: formatRupees(periodAnalytics.totalRevenue), hint: periodAnalytics.orderCount ? "Paid sales only" : "No paid sales yet", trend: periodAnalytics.salesTrend, hasComparison: periodAnalytics.hasSalesComparison },
     { label: "Estimated Profit", value: formatRupees(periodAnalytics.estimatedProfit), hint: periodAnalytics.totalRevenue > 0 ? "Uses a 35% cost estimate" : "No paid sales yet", trend: periodAnalytics.profitTrend, hasComparison: periodAnalytics.hasProfitComparison },
@@ -504,7 +506,7 @@ export default function Dashboard({
             </article>
           </section>
           <nav aria-label="Quick actions" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {[{ label: "New bill", tab: "billing" }, { label: "Inventory", tab: "inventory" }, { label: "Reports", tab: "ai-reports" }, { label: "Settings", tab: "settings" }].map((action) => (
+            {[{ label: "New bill", tab: "billing" }, { label: "Inventory", tab: "inventory" }, { label: "Reports", tab: "ai-reports" }, { label: "Settings", tab: "settings" }].filter(action=>action.tab!=="ai-reports" || features.aiCopilot).map((action) => (
               <button key={action.tab} type="button" onClick={() => setActiveTab(action.tab)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600">{action.label}</button>
             ))}
           </nav>
@@ -779,9 +781,9 @@ export default function Dashboard({
               <p className="text-xs font-semibold text-slate-600">{metric.label}</p>
               <p className="mt-3 text-xl sm:text-2xl font-extrabold tabular-nums text-slate-900 [overflow-wrap:anywhere]">{metric.value}</p>
               <p className="mt-2 text-xs text-slate-600">{metric.hint}</p>
-              <p className="mt-3 text-xs text-slate-600 [overflow-wrap:anywhere]">{metric.hasComparison ? (
+              {features.comparativeAnalytics && <><p className="mt-3 text-xs text-slate-600 [overflow-wrap:anywhere]">{metric.hasComparison ? (
                 <span className={metric.trend >= 0 ? "font-semibold text-emerald-800" : "font-semibold text-rose-800"}>{metric.trend >= 0 ? "+" : ""}{metric.trend}% {periodAnalytics.comparisonLabel}</span>
-              ) : "No comparison data"}</p>
+              ) : "No comparison data"}</p></>}
             </Card>)}
           </section>
 

@@ -1,4 +1,4 @@
-import { useLiveSubscription } from "../shared/hooks/useLiveSubscription";
+import {usePlan} from '../shared/context/PlanContext';
 import { closeDutyShift } from "./closeDutyShift";
 import { offlineRepository } from "../shared/services/offline";
 import { isActiveStaff } from "../shared/staffStatus";
@@ -31,10 +31,9 @@ export default function StaffShifts({
   setActiveTab
 }: StaffShiftsProps) {
   const isOwner = currentStaff.role === "Owner";
+  const {features:{staffManagement:elite},staffCount,label:planName}=usePlan();
   const isManagerOrOwner = isOwner || currentStaff.role === "Manager";
-  const {data: billingPlan} = useLiveSubscription(isManagerOrOwner ? activeTenant?.tenantId : undefined);
-  const planName = billingPlan?.subscription?.plan || activeTenant?.plan || "free";
-  const planCapacity = billingPlan?.limits?.staffCount ?? (planName === "pro" ? 10 : planName === "enterprise" ? 25 : 3);
+  const planCapacity = staffCount;
   const activeStaff = staffList.filter(s=>s.role!=="Owner" && isActiveStaff(s));
   const hasReachedLimit = activeStaff.length >= planCapacity;
   const [activeSubTab, setActiveSubTab] = useState<"duty" | "logs" | "summary">("duty");
@@ -274,17 +273,17 @@ export default function StaffShifts({
           </div>
           <div>
             <h1 className="text-xl font-display font-bold text-white leading-tight">
-              Real-Time Shift Tracker
+              {elite?"Real-Time Shift Tracker":"Staff Logins"}
             </h1>
             <p className="text-xs text-slate-400 mt-0.5">
-              Employee attendance logging panel. Track staff shifts, clock-in hours, and active floor duty status.
+              {elite?"Track staff shifts and attendance.":"Create individual PINs with fixed roles. Attendance and custom permissions require Business Elite."}
             </p>
           </div>
         </div>
       </div>
 
       {/* Subtab Navigation (Compatible with Android & Laptop) */}
-      <div className="flex bg-slate-900 border border-slate-800 rounded-2xl p-1 text-xs mb-6 self-start max-w-full overflow-x-auto gap-1 shrink-0">
+      {elite && <><div className="flex bg-slate-900 border border-slate-800 rounded-2xl p-1 text-xs mb-6 self-start max-w-full overflow-x-auto gap-1 shrink-0">
         <button
           onClick={() => setActiveSubTab("duty")}
           className={`px-4 py-2 rounded-xl font-semibold transition-all duration-200 flex items-center gap-2 select-none ${
@@ -315,15 +314,15 @@ export default function StaffShifts({
             Monthly Summary
           </button>
         )}
-      </div>
+      </div></>}
 
       {/* Content area */}
       <div className="flex-1 overflow-hidden flex flex-col min-h-0">
         {activeSubTab === "duty" ? (
           <div className="flex-1 overflow-y-auto pr-1">
-            <div className={`grid grid-cols-1 ${isManagerOrOwner ? "lg:grid-cols-2" : "max-w-md mx-auto"} gap-6`}>
+            <div className={`grid grid-cols-1 ${elite && isManagerOrOwner ? "lg:grid-cols-2" : "max-w-md mx-auto"} gap-6`}>
               {/* Your Duty Control */}
-              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-6 shadow-xl">
+              {elite && <><div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-6 shadow-xl">
                 <h2 className="text-base font-display font-bold text-white flex items-center gap-2">
                   <Clock className="w-5 h-5 text-emerald-400" />
                   Your Duty Control
@@ -390,7 +389,7 @@ export default function StaffShifts({
                   )}
                 </button>
                 {closeNotice && <p role={closeNotice.error ? "alert" : "status"} className={`text-xs ${closeNotice.error ? "text-rose-300" : "text-emerald-300"}`}>{closeNotice.text}</p>}
-              </div>
+              </div></>}
 
               {/* Team membership and staff credentials are Owner-only; managers keep shift oversight. */}
               {isOwner && (
@@ -462,8 +461,8 @@ export default function StaffShifts({
                             <option value="Waiter">Waiter / Steward (वेटर)</option>
                             <option value="Chef">Chef / Cook (रसोइया)</option>
                             <option value="Manager">Manager (मैनेजर)</option>
-                            <option value="Owner">Owner (मालिक)</option>
-                            <option value="Custom">Custom / Other (हाथ से पद लिखें)...</option>
+
+                            {elite && <><option value="Custom">Custom / Other (हाथ से पद लिखें)...</option></>}
                           </select>
                         </div>
 
@@ -501,7 +500,7 @@ export default function StaffShifts({
                         </div>
                       )}
 
-                      <div>
+                      {elite && <><div>
                         <div className="flex items-center justify-between mb-1.5">
                           <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                             Allowed Permissions & Screen Access
@@ -542,7 +541,7 @@ export default function StaffShifts({
                             );
                           })}
                         </div>
-                      </div>
+                      </div></>}
 
                       {formError && (
                         <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-xl text-[11px] flex items-center gap-2">
@@ -573,7 +572,7 @@ export default function StaffShifts({
                           {setActiveTab && (
                             <button
                               type="button"
-                              onClick={() => setActiveTab("shifts")}
+                              onClick={() => setActiveTab("settings")}
                               className="w-full py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold text-xs rounded-xl transition duration-150 shadow-md flex items-center justify-center gap-1.5 select-none cursor-pointer"
                             >
                               <Zap className="w-3.5 h-3.5 fill-slate-950" />
@@ -604,7 +603,7 @@ export default function StaffShifts({
                     <h2 className="text-base font-display font-bold text-white flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <UserCheck className="w-5 h-5 text-emerald-400" />
-                        <span>Manage Registered Staff</span>
+                        <span>Registered logins</span>
                       </div>
                       <span className="text-xs font-mono font-medium text-slate-400 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-full">
                         {activeStaff.length} / {planCapacity} Limit
@@ -612,7 +611,7 @@ export default function StaffShifts({
                     </h2>
 
                     <p className="text-xs text-slate-400 leading-relaxed">
-                      All registered staff, waiters, and custom positions are stored securely and synchronized instantly across your terminals.
+                      Staff logins are stored securely and synchronized instantly across your terminals.
                     </p>
 
                     <div className="space-y-3 pt-2 max-h-[350px] overflow-y-auto pr-1">

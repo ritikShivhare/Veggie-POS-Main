@@ -1,3 +1,5 @@
+import {customerView} from '../server/features/billing/PlanAccess';
+import {loginRoles,fixedPermissions} from '../shared/planCatalog';
 import { scheduledDuty, validDutySchedule, type DutySchedule } from "../shared/attendance";
 import {money,isCurrency,sumMoney,percentOf,quantity} from '../shared/decimal';
 import {settlementLedger} from '../server/features/pos/SettlementLedger';
@@ -69,6 +71,11 @@ router.post("/staff", authMiddleware, requireRole("Owner"), async (req, res) => 
   const tenantId = (req as any).tenantId;
   try {
     const newStaff = {...req.body, permissions: Array.isArray(req.body.permissions) && req.body.role !== "Owner" ? req.body.permissions.filter((permission: string) => permission !== "settings") : req.body.permissions};
+    const plan=(req as any).subscription.plan;
+    if (plan!=='enterprise') {
+      if (!loginRoles.includes(newStaff.role)) return res.status(403).json({success:false,error:'FIXED_ROLE_REQUIRED'});
+      newStaff.permissions=fixedPermissions(newStaff.role,plan==='pro');
+    }
     validateEntity("staffList",newStaff,true);
     await staffRepo.add(tenantId, newStaff);
     res.json({ success: true, message: "Staff member added successfully.", data: publicStaff(await staffRepo.getById(tenantId, req.body.id)) });
@@ -93,6 +100,8 @@ router.put("/staff/:id", authMiddleware, requireRole("Owner"), async (req, res) 
     const updated = await Database.getInstance().runTransaction(tenantId,async trx=>{
       const current=await staffRepo.getById(tenantId,req.params.id);
       if(!current) throw Object.assign(new Error("Staff member not found."),{status:404});
+      if ((req as any).subscription.plan!=='enterprise' && Object.keys(req.body).some(k=>!['id','pin','version','tenantId'].includes(k)))
+        throw Object.assign(new Error('Custom access requires Business Elite.'),{status:403});
       const patch={...req.body,id:req.params.id};
       if(current.role !== "Owner" && Array.isArray(patch.permissions)) patch.permissions=patch.permissions.filter((permission:string)=>permission!=="settings");
       if((patch.pin!==undefined || patch.permissions!==undefined) && !Number.isInteger(patch.version)) throw Object.assign(new Error("Load the latest staff record before saving access changes."),{status:400});
@@ -362,7 +371,7 @@ router.delete("/orders/:id", authMiddleware, requireRole("Owner", "Manager"), as
 router.get("/customers", authMiddleware, requirePermission("billing","reports"), async (req, res) => {
   const tenantId = (req as any).tenantId;
   try {
-    const data = await customerRepo.getAll(tenantId);
+    const data = ((await customerRepo.getAll(tenantId)) || []).map(c=>customerView(c,(req as any).subscription.plan));
     res.json({ success: true, data });
   } catch (error: any) {
     handleApiError(res, error);
@@ -390,7 +399,7 @@ router.get("/customers/:id", authMiddleware, requirePermission("billing","report
     if (!item) {
       return res.status(404).json({ success: false, error: "NOT_FOUND", message: "Customer not found." });
     }
-    res.json({ success: true, data: item });
+    res.json({ success: true, data: customerView(item,(req as any).subscription.plan) });
   } catch (error: any) {
     handleApiError(res, error);
   }
@@ -406,7 +415,7 @@ router.post("/customers", authMiddleware, requirePermission("billing","reports")
     try {
       realtimeService.broadcastToTenant(tenantId, "customer:updated", { entityId: req.body.id, slice: "customers" });
     } catch {}
-    res.json({ success: true, message: "Customer profile added.", data: savedCustomer || req.body });
+    res.json({ success: true, message: "Customer profile added.", data: customerView(savedCustomer,(req as any).subscription.plan) });
   } catch (error: any) {
     handleApiError(res, error);
   }
@@ -448,7 +457,7 @@ router.put("/customers/:id", authMiddleware, requirePermission("billing","report
     try {
       realtimeService.broadcastToTenant(tenantId, "customer:updated", { entityId: req.params.id, slice: "customers" });
     } catch {}
-    res.json({ success: true, message: "Customer profile updated.", data: updatedCustomer || req.body });
+    res.json({ success: true, message: "Customer profile updated.", data: customerView(updatedCustomer,(req as any).subscription.plan) });
   } catch (error: any) {
     handleApiError(res, error);
   }

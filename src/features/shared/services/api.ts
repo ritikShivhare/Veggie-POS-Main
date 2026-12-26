@@ -26,6 +26,7 @@ export interface SyncResponse {
   success: boolean;
   initialized: boolean;
   data?: {
+    plan?: string;
     menuItems?: MenuItem[];
     ingredients?: Ingredient[];
     recipes?: Recipe[];

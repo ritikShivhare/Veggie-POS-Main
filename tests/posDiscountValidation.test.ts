@@ -71,6 +71,7 @@ describe("POS Discount Amount Validation Gap Resolution", () => {
     db = Database.getInstance();
     (db as any).tablesByTenant[TENANT_ID] = {};
     (db as any).objectsByTenant[TENANT_ID] = {};
+    await db.saveObject(TENANT_ID,'subscription_v1',{plan:'enterprise',status:'active',isReadOnly:false});
     menuRepo = new MenuRepository();
 
     // 1. Seed Staff with Hashed PINs

@@ -1,3 +1,4 @@
+import {usePlan} from '../context/PlanContext';
 import React from "react";
 import { StaffMember, Shift, RestaurantTenant } from "../types";
 import {
@@ -81,6 +82,7 @@ export default function Sidebar({
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [isDesktop, isOpenMobile]);
+  const {features}=usePlan();
   const handleShiftAction = () => { onCloseMobile?.(); onShiftAction(); };
 
   const menuItems: Array<{ id: string; label: string; icon: any; permission?: string; role?: string }> = [
@@ -88,9 +90,9 @@ export default function Sidebar({
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, role: "Owner" },
     { id: "billing", label: "POS Billing", icon: ShoppingCart, permission: "billing" },
     { id: "kds", label: "Kitchen (KDS)", icon: ChefHat, permission: "billing" },
-    { id: "crm", label: "CRM & Loyalty", icon: Users, permission: "billing" },
-    { id: "inventory", label: "Inventory & Recipes", icon: Boxes, permission: "inventory" },
-    { id: "shifts", label: "Staff Shifts", icon: Clock, permission: "billing" },
+    { id: "crm", label: features.loyalty?"CRM & Loyalty":"Customers", icon: Users, permission: "billing" },
+    { id: "inventory", label: features.advancedInventory?"Inventory & Recipes":"Menu Management", icon: Boxes, permission: "inventory" },
+    { id: "shifts", label: features.shifts?"Staff Shifts":"Staff Logins", icon: Clock, permission: "billing" },
     { id: "ai-reports", label: "Automated AI Reports", icon: FileText, role: "Owner" },
     { id: "jobs", label: "Background Jobs", icon: Cpu, permission: "settings" },
     { id: "notifications", label: "Notification Center", icon: Bell },
@@ -99,6 +101,10 @@ export default function Sidebar({
 
   // Filter menu items by permissions and roles
   const filteredMenuItems = menuItems.filter((item) => {
+    if (item.id==="dashboard" && !features.basicReports) return false;
+    if (item.id==="ai-reports" && !features.aiCopilot) return false;
+    if (item.id==="crm" && !features.crm) return false;
+    if (item.id==="shifts" && !features.shifts) return currentStaff.role==="Owner";
     if (["jobs","monitoring"].includes(item.id)) return currentStaff.role==="SaaS Owner";
     if (item.id === "delivery") return false;
     if (item.id === "saas-admin") {
@@ -184,15 +190,15 @@ export default function Sidebar({
               // Collapsed Staff Avatar & Quick Action with premium multi-detail popover
               <div className="relative group">
                 <button
-                  onClick={handleShiftAction}
+                  onClick={features.shifts?handleShiftAction:undefined}
                   className="w-11 h-11 rounded-lg bg-pink-50 border border-pink-100 flex items-center justify-center text-pink-700 font-bold text-sm shrink-0 hover:bg-pink-100/70 transition-all duration-150 relative cursor-pointer"
                   id="sidebar-collapsed-staff-btn"
                 >
                   {currentStaff.name.charAt(0)}
                   {/* Status dot indicating active shift status */}
-                  <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white ${
+                  {features.shifts && <><span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white ${
                     activeShift ? "bg-emerald-500" : "bg-rose-500"
-                  }`} />
+                  }`} /></>}
                 </button>
 
                 {/* Staff and Shift popover */}
@@ -200,10 +206,10 @@ export default function Sidebar({
                   <div className="absolute top-1/2 -left-1 -translate-y-1/2 w-1.5 h-1.5 bg-white border-b border-l border-slate-200 rotate-45" />
                   <p className="font-semibold text-xs text-slate-800">{currentStaff.name}</p>
                   <p className="text-[10px] text-slate-600 capitalize mt-0.5">{currentStaff.role}</p>
-                  <div className="mt-2 pt-2 border-t border-slate-100 flex items-center gap-1.5 text-[10px]">
+                  {features.shifts && <><div className="mt-2 pt-2 border-t border-slate-100 flex items-center gap-1.5 text-[10px]">
                     <span className={`w-1.5 h-1.5 rounded-full ${activeShift ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
                     <span className="text-slate-500 font-medium">{activeShift ? "Shift Active (Click to clock out)" : "Off-Duty (Click to clock in)"}</span>
-                  </div>
+                  </div></>}
                 </div>
               </div>
             ) : (
@@ -224,7 +230,7 @@ export default function Sidebar({
                 </div>
 
                 {/* Shift status */}
-                <div className="mt-3 flex items-center justify-between bg-slate-50/50 px-3 py-2 rounded-lg text-[11px] border border-slate-100">
+                {features.shifts && <><div className="mt-3 flex items-center justify-between bg-slate-50/50 px-3 py-2 rounded-lg text-[11px] border border-slate-100">
                   <div className="flex items-center space-x-2">
                     <div
                       className={`w-1.5 h-1.5 rounded-full ${
@@ -236,7 +242,7 @@ export default function Sidebar({
                     </span>
                   </div>
                   <button
-                    onClick={handleShiftAction}
+                    onClick={features.shifts?handleShiftAction:undefined}
                     className={`min-h-11 px-3 py-2 rounded text-xs font-bold transition duration-150 cursor-pointer ${
                       activeShift
                         ? "bg-rose-50 text-rose-800 border border-rose-100 hover:bg-rose-100/70"
@@ -246,7 +252,7 @@ export default function Sidebar({
                   >
                     {activeShift ? "Clock Out" : "Clock In"}
                   </button>
-                </div>
+                </div></>}
               </>
             )}
           </div>

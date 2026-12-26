@@ -33,17 +33,17 @@ export function BillingSettings({tenantId}:BillingSettingsProps){
    <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-2">
     <PlanValidity sub={sub} now={updatedAt!}/>
     <p>Owner + {usage.staffCount} / {limits.staffCount} active staff</p>
-    <p>{usage.monthlyOrders} / {limits.monthlyOrders<0?'Unlimited (fair use)':limits.monthlyOrders} orders · {usage.openKots} open KOTs{sub.plan==='free'?' / 5':''}</p>
-    {sub.plan!=='free' && <p>5 successful AI reports/day · resets at midnight IST</p>}
-    {sub.inventoryFrozen && <p>Inventory is read-only. Automatic stock deduction is paused.</p>}
+    <p>Unlimited orders · {usage.openKots} open KOTs</p>
+    {sub.plan==='enterprise' && <p>5 successful AI reports/day · resets at midnight IST</p>}
+    {sub.inventoryFrozen && <p>Inventory is locked. Saved stock and recipes are retained.</p>}
     {sub.financialReview && <p role="status" className="text-rose-700">Financial Review: contact support. Your records remain available on Free Starter.</p>}
     {sub.reviewRequired && <p>Trial eligibility needs review. Free Starter is available while support reviews it.</p>}
     {Object.keys(sub.frozenKots || {}).length>0 && <p>Trial KOT items/totals are frozen. Each bill has a 12-hour settlement window from trial expiry.</p>}
    </div>
    {!sub.trialUsed && sub.plan==='free' && <button disabled={!!busy} onClick={()=>action('trial',async()=>{await api('start-trial',{});})} className="border rounded px-4 py-2">Start eligible 14-day trial</button>}
-   {sub.plan==='free' && data.staffOptions?.length>0 && <fieldset className="border border-slate-200 bg-slate-50/50 rounded-xl p-4 space-y-3"><legend className="text-sm font-semibold text-slate-800 px-1">Choose up to 3 active staff · Owner remains active</legend>
-    {data.staffOptions.map((s:any)=><label key={s.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5"><input className="h-4 w-4 accent-blue-600" type="checkbox" checked={selected.includes(s.id)} onChange={e=>setSelected(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))} disabled={!selected.includes(s.id) && selected.length>=3}/> {s.name}</label>)}
-    <p className="text-sm text-slate-600">Cashier/Manager priority keeps up to 3 active staff running after expiry. You can change these selections at any time.</p>
+   {sub.plan==='free' && data.staffOptions?.length>0 && <fieldset className="border border-slate-200 bg-slate-50/50 rounded-xl p-4 space-y-3"><legend className="text-sm font-semibold text-slate-800 px-1">Choose one staff login · Owner remains active</legend>
+    {data.staffOptions.map((s:any)=><label key={s.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5"><input className="h-4 w-4 accent-blue-600" type="checkbox" checked={selected.includes(s.id)} onChange={e=>setSelected(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))} disabled={!selected.includes(s.id) && selected.length>=limits.staffCount}/> {s.name}</label>)}
+    <p>After expiry one staff login stays active. Select who can sign in.</p>
     <button className="w-full sm:w-auto rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2.5 font-semibold text-white disabled:opacity-50" disabled={!!busy} onClick={()=>action('staff',async()=>{await api('select-staff',{staffIds:selected});})}>Save staff selection</button>
    </fieldset>}
    {!!data.expiredFrozenKots?.length && <fieldset className="border rounded p-3 space-y-3"><legend className="font-semibold">Resolve expired trial KOTs · Owner only</legend>
@@ -59,14 +59,15 @@ export function BillingSettings({tenantId}:BillingSettingsProps){
      {(['name','email','phone'] as const).map(key=><label key={key} className="block text-sm">{key==='phone'?'Indian mobile':key==='name'?'Name':'Email'}<input className="mt-1.5 block border border-slate-300 bg-white rounded-lg px-3 py-2.5 w-full focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" type={key==='email'?'email':key==='phone'?'tel':'text'} autoComplete={key==='phone'?'tel':key} value={customer[key]} onChange={e=>setCustomer({...customer,[key]:e.target.value})}/></label>)}
     </fieldset>
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">{Object.entries(PLAN_LIMITS).map(([id,plan])=><div className="border border-slate-200 bg-white rounded-xl p-4 sm:p-5 space-y-3 shadow-sm min-w-0" key={id}>
-     <h3 className="text-sm font-bold text-slate-800">{plan.label}</h3><p className="text-xl font-bold text-slate-900">₹{plan.price}{plan.price>0?' / 30 days':''}</p>
-     <p>Owner + {plan.staffCount} staff</p><p>{plan.monthlyOrders<0?'Unlimited orders (fair use)':`${plan.monthlyOrders} orders per 30-day cycle`}</p>
+     <h3 className="text-sm font-bold text-slate-800">{plan.label}</h3><p className="text-xl font-bold text-slate-900">₹{plan.price}{plan.price>0?' / 30 days':' Forever'}</p>
+     <ul className="space-y-1">{plan.highlights.map(text=><li key={text}>{text}</li>)}</ul>
      {id==='enterprise' && sub.plan==='pro' && <p id="elite-upgrade-note" className="text-sm font-medium text-amber-800">Elite upgrade: verified payment starts a fresh 30-day cycle immediately. No proration or credit for unused Pro days.</p>}
      {id!=='free' && <button aria-describedby={id==='enterprise' && sub.plan==='pro'?'elite-upgrade-note':undefined} className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-lg px-3 py-2.5 disabled:opacity-50 transition-colors" disabled={!!busy || (pending?.status==='CREATING' && pending.plan!==id)} onClick={()=>startCheckout(id)}>{busy===id?'Creating…':pending?.status==='CREATING'?'Recover checkout':'Pay with Cashfree'}</button>}
     </div>)}</div>
    </>}
    {!!pending && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2" role="status">
     <p className="font-medium text-slate-800">Payment in progress</p>
+    {pending.amount != null && <p className="text-sm">Existing Cashfree link · ₹{pending.amount}. Verify the amount before continuing. New prices apply to new links.</p>}
     <div className="flex flex-wrap gap-4">
      {!sub.financialReview && pending.url && pending.status==='ACTIVE' && Date.parse(pending.expiresAt)>Date.now() && <a href={pending.url} target="_blank" rel="noreferrer" className="text-blue-700 underline">Continue payment</a>}
      <button disabled={!!busy} className="text-blue-700 underline disabled:opacity-50" onClick={()=>action('check',async()=>{await api('check-payment-status',{linkId:pending.id});})}>Check Payment Status</button>

@@ -114,7 +114,7 @@ describe("Express authMiddleware Unit Tests", () => {
   });
 
   it("should grant access and call next() if a valid active session is verified", async () => {
-    mockRequest.path = "/api/ingredients";
+    mockRequest.path = "/api/orders";
     mockRequest.method = "POST";
     mockRequest.headers = {
       "x-tenant-id": "veg-main-001",

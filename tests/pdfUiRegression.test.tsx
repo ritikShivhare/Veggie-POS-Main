@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import {PlanContext} from '../src/features/shared/context/PlanContext';
+import {PLAN_LIMITS} from '../shared/planCatalog';
 import React, {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
@@ -30,17 +32,17 @@ it('uses Hindi labels throughout the report cards and does not mix a prior Engli
  await click('पूरा दस्तावेज़');expect(host.textContent).not.toContain('English report from a prior selection');
 });
 it.each(['Cashier','Waiter','Cook'])('hides manual points controls and starting balance for %s',async role=>{
- mocks.role=role;await act(async()=>root.render(<CRMLoyalty customers={[guest]} setCustomers={vi.fn()}/>));
+ mocks.role=role;await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.enterprise}><CRMLoyalty customers={[guest]} setCustomers={vi.fn()}/></PlanContext.Provider>));
  expect(host.textContent).not.toContain('Loyalty Ledger Actions');expect(host.querySelector('#crm-points-adjustment-input')).toBeNull();
  await click('Add New Guest');expect(host.querySelector('#crm-modal-loyalty')).toBeNull();expect(host.querySelector('#crm-modal-gstin')).toBeNull();
 });
 it.each(['Owner','Manager'])('keeps manual points actions available for %s',async role=>{
- mocks.role=role;await act(async()=>root.render(<CRMLoyalty customers={[guest]} setCustomers={vi.fn()}/>));
+ mocks.role=role;await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.enterprise}><CRMLoyalty customers={[guest]} setCustomers={vi.fn()}/></PlanContext.Provider>));
  expect(host.querySelector('#crm-points-adjustment-input')).not.toBeNull();
 });
 it('shows a durable new guest before cloud sync finishes and initializes zero visits',async()=>{
  mocks.record.mockResolvedValue({id:'queued'});mocks.drain.mockImplementation(()=>new Promise(()=>{}));const save=vi.fn();
- await act(async()=>root.render(<CRMLoyalty customers={[]} setCustomers={save}/>));await click('Add New Guest');
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.enterprise}><CRMLoyalty customers={[]} setCustomers={save}/></PlanContext.Provider>));await click('Add New Guest');
  for(const [id,value] of [['crm-modal-name','New guest'],['crm-modal-phone','9876543210']]) {
   const input=host.querySelector('#'+id) as HTMLInputElement;
   await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));});
@@ -51,7 +53,7 @@ it('shows a durable new guest before cloud sync finishes and initializes zero vi
 });
 it('opens actual visit details, including date, bill items and recorded loyalty',async()=>{
  mocks.fetch.mockResolvedValue({ok:true,json:async()=>({success:true,data:[{id:'order',orderNumber:'2026-11-14/001',date:'2026-11-14T10:00:00Z',paidAt:'2026-11-14T10:00:00Z',items:[{menuItem:{name:'Paneer',price:100},quantity:1}],subtotal:100,tax:5,total:100,discount:5,earnedPoints:1,redeemedPoints:5,paymentMethod:'Cash'}]})});
- await act(async()=>root.render(<CRMLoyalty customers={[guest]} setCustomers={vi.fn()}/>));
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.enterprise}><CRMLoyalty customers={[guest]} setCustomers={vi.fn()}/></PlanContext.Provider>));
  await act(async()=>(host.querySelector('#crm-total-visits') as HTMLButtonElement).click());
  expect(mocks.fetch).toHaveBeenCalledWith('/api/customers/guest-1/history');
  const dialog=host.querySelector('dialog')!;expect(dialog.open).toBe(true);expect(dialog.textContent).toContain('Bill #001');expect(dialog.textContent).toContain('Paneer');expect(dialog.textContent).toContain('Points earned: 1 · Points used: 5');

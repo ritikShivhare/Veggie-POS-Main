@@ -11,6 +11,7 @@ beforeAll(async()=>{
  await staffRepo.saveAll(tenant,[{id:'cashier',name:'Cashier',role:'Cashier',status:'active',permissions:['billing']} as any]);
  token=(await sessionService.createSession(tenant,'cashier','Cashier','Cashier','127.0.0.1','test',['billing'])).sessionId;
  const db=Database.getInstance();
+ await db.saveObject(tenant,'subscription_v1',{plan:'enterprise',status:'active',isReadOnly:false});
  await db.saveSlice(tenant,'customers',[{id:'guest-a'}]);await db.saveSlice(other,'customers',[{id:'guest-b'}]);
  const paid={id:'paid',customerId:'guest-a',date:'2026-11-14',paidAt:'2026-11-14T10:00:00Z',status:'Completed',total:100,earnedPoints:1,redeemedPoints:5,items:[]};
  await db.saveSlice(tenant,'orders',[paid,{...paid,id:'legacy-paid',date:'2026-11-13',paidAt:undefined,paymentMethod:'Cash'},{...paid,id:'unpaid',status:'Pending',paidAt:undefined},{...paid,id:'cancelled',status:'Cancelled'},{...paid,id:'someone-else',customerId:'different'}]);

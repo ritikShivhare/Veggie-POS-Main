@@ -61,14 +61,14 @@ function plans(language: HelpLanguage) {
     const orders = plan.monthlyOrders < 0
       ? ({ en: "unlimited orders, subject to fair use", hi: "उचित उपयोग की शर्त पर असीमित ऑर्डर", hinglish: "fair use ke saath unlimited orders" })[language]
       : `${plan.monthlyOrders} ${{ en: "orders", hi: "ऑर्डर", hinglish: "orders" }[language]}`;
-    if (language === "hi") return `${plan.label}: ₹${plan.price}/30 दिन। Owner के अतिरिक्त ${plan.staffCount} active staff; ${orders}।`;
-    if (language === "hinglish") return `${plan.label}: ₹${plan.price}/30 din. Owner ke alawa ${plan.staffCount} active staff; ${orders}.`;
-    return `${plan.label}: ₹${plan.price}/30 days. Owner + ${plan.staffCount} active staff; ${orders}.`;
+    if (language === "hi") return `${plan.label}: ₹${plan.price}${plan.price ? '/30 दिन' : ' Forever'}। Owner के अतिरिक्त ${plan.staffCount} active staff; ${orders}।`;
+    if (language === "hinglish") return `${plan.label}: ₹${plan.price}${plan.price ? '/30 din' : ' Forever'}. Owner ke alawa ${plan.staffCount} active staff; ${orders}.`;
+    return `${plan.label}: ₹${plan.price}${plan.price ? '/30 days' : ' Forever'}. Owner + ${plan.staffCount} active staff; ${orders}.`;
   });
   return lines.join("\n") + "\n" + copy(
-    "Prices are all-inclusive. Each restaurant account covers one outlet. Staff and order allowances apply to each 30-day cycle; Pro is not an unlimited-orders plan.",
-    "ये सभी शुल्क सहित कीमतें हैं। हर restaurant account में केवल एक outlet है। Staff और order की सीमा हर 30-दिन की अवधि के लिए है; Pro में unlimited orders नहीं हैं।",
-    "Prices mein sabhi charges shamil hain. Har restaurant account mein sirf ek outlet hai. Staff aur order limits har 30-day cycle ke liye hain; Pro mein unlimited orders nahi hain."
+    "Includes one outlet per account. Growth Pro adds inventory and customer history. Business Elite adds shifts and loyalty.",
+    "हर खाते में एक आउटलेट। Growth Pro में स्टॉक और ग्राहक इतिहास, Business Elite में शिफ्ट और लॉयल्टी भी हैं।",
+    "Ek account mein ek outlet. Growth Pro mein stock aur customer history, Business Elite mein shifts aur loyalty bhi hain."
   )[language];
 }
 
@@ -89,9 +89,9 @@ const entries: Entry[] = [
     "Aatmyam Pos agle paid period ke paise apne-aap nahi kaatta. Renewal rokne ke liye agla 30-day period na kharidein. Billing mein current expiry aur limits dekhein. Renewal rokne se pehle records download karein."
   ) },
   { topic: "trial", matches: /trial|ट्रायल|परीक्षण/iu, paths: ["/pricing", "/contact"], copy: copy(
-    "Eligible restaurants can start a one-time 14-day trial: Owner + 10 active staff, 250 orders, full inventory and up to 5 successful AI reports per day when that service is set up. Trial eligibility must be checked for your restaurant; it is not a fresh trial with each renewal.",
-    "पात्र रेस्तराँ को एक बार 14-दिन का trial मिल सकता है: Owner के अतिरिक्त 10 active staff, 250 orders, पूरा inventory और सेवा तैयार होने पर रोज़ अधिकतम 5 सफल AI reports। आपके रेस्तराँ की पात्रता जाँची जाती है; हर renewal पर नया trial नहीं मिलता।",
-    "Eligible restaurant ko ek baar 14-day trial mil sakta hai: Owner ke alawa 10 active staff, 250 orders, full inventory aur service set up hone par roz maximum 5 successful AI reports. Restaurant ki eligibility check hoti hai; har renewal par naya trial nahi milta."
+    "Eligible restaurants can try Growth Pro once for 14 days with the owner, 3 staff logins and unlimited orders.",
+    "पात्र रेस्तराँ एक बार 14 दिन के लिए Growth Pro आज़मा सकते हैं। मालिक के अलावा 3 स्टाफ लॉगिन और असीमित ऑर्डर मिलते हैं।",
+    "Eligible restaurant ek baar 14 din Growth Pro try kar sakta hai. Owner ke alawa 3 staff logins aur unlimited orders milte hain."
   ) },
   { topic: "delivery", matches: /swiggy|zomato|aggregator|delivery apps?|स्विगी|ज़?ोमैटो/iu, paths: ["/resources/kot-vs-kds", "/contact"], copy: copy(
     "Swiggy and Zomato orders do not arrive automatically in Aatmyam Pos. Do not assume a delivery-app connection is available. Ask us to show how your team would enter and pass delivery orders to the kitchen during a walkthrough.",
@@ -150,7 +150,7 @@ const entries: Entry[] = [
     "ROI calculator aapki sales aur operating assumptions se possible savings dikhata hai. Aatmyam Pos se savings ya profit ki prediction ya guarantee nahi hai. Sample numbers ki jagah apne figures daalein aur trial mein actual result check karein."
   ) },
   { topic: "cafe", matches: /caf[eé]|coffee|bakery|कैफ|कैफ़|कॉफी/iu, paths: ["/solutions/cafes"], copy: copy(
-    "For an independent café, review counter billing, kitchen status, recipe-linked ingredients and staff access. Each account covers one outlet. Check your own drinks, food, devices and order allowance in a walkthrough.",
+    "For an independent café, review counter billing, kitchen status, recipe-linked ingredients and staff access. Each account covers one outlet. Check your own drinks, food, devices and staff access in a walkthrough.",
     "Independent café के लिए counter billing, kitchen status, recipe के अनुसार ingredients और staff access देखें। हर account एक outlet के लिए है। अपने drinks, food, devices और order allowance की डेमो में जाँच करें।",
     "Independent cafe ke liye counter billing, kitchen status, recipe-linked ingredients aur staff access dekhein. Har account ek outlet ke liye hai. Apne drinks, food, devices aur order allowance demo mein check karein."
   ) },

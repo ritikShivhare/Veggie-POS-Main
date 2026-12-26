@@ -1,3 +1,4 @@
+import {usePlan} from '../shared/context/PlanContext';
 import DishImage from "../../components/DishImage";
 import {decimalMultiply,decimalDivide,money,quantity} from '../../../shared/decimal';
 import React, { useState, useMemo } from "react";
@@ -52,7 +53,8 @@ export default function InventoryManagement({
   onUpdateMenuItems,
   onAddPurchase
 }: InventoryManagementProps) {
-  const [activeSubTab, setActiveSubTab] = useState<"raw" | "recipes" | "purchases" | "reports" | "menu">("raw");
+  const inventory=usePlan().features.advancedInventory;
+  const [activeSubTab, setActiveSubTab] = useState<"raw" | "recipes" | "purchases" | "reports" | "menu">(inventory?"raw":"menu");
 
   // Form Modals
   const [showAddIngredientModal, setShowAddIngredientModal] = useState(false);
@@ -482,16 +484,16 @@ export default function InventoryManagement({
           </div>
           <div>
             <h1 className="text-lg sm:text-xl font-display font-bold text-white leading-tight">
-              Inventory & Recipe Management
+              {inventory?"Inventory & Recipe Management":"Menu Management"}
             </h1>
             <p className="text-xs text-slate-400 mt-0.5">
-              Control food-prep raw materials, ingredient portion costs, recipes, and vendor purchase logs.
+              {inventory?"Manage ingredients, recipes and purchases.":"Manage dishes, prices, categories and availability."}
             </p>
           </div>
         </div>
 
         {/* Tab triggers */}
-        <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1 text-xs shrink-0 overflow-x-auto max-w-full whitespace-nowrap scrollbar-none">
+        {inventory && <><div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1 text-xs shrink-0 overflow-x-auto max-w-full whitespace-nowrap scrollbar-none">
           <button
             onClick={() => setActiveSubTab("raw")}
             className={`px-3 py-1.5 rounded-lg font-semibold transition ${
@@ -533,7 +535,7 @@ export default function InventoryManagement({
           >
             Stock Reports
           </button>
-        </div>
+        </div></>}
       </div>
 
       {/* Main Inner Views */}
@@ -729,12 +731,12 @@ export default function InventoryManagement({
                             {item.isAvailable ? 'Available' : 'Unavailable'}
                           </span>
                         </div>
-                        <div className="flex justify-between">
+                        {inventory && <><div className="flex justify-between">
                           <span className="text-slate-500">Recipe Mapping:</span>
                           <span className={`font-mono text-[10px] font-bold ${recipe ? 'text-emerald-400' : 'text-slate-500'}`}>
                             {recipe ? `${recipe.ingredients.length} raw linked` : 'No mapping'}
                           </span>
-                        </div>
+                        </div></>}
                       </div>
                     </div>
 

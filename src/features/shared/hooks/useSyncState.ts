@@ -36,6 +36,8 @@ function getCachedTenantData(tenantId: string) {
 }
 
 export function useSyncState({ activeTenantId, currentStaff, currentSessionId }: UseSyncStateProps) {
+  const [access, setAccess] = useState<{tenant:string,session?:string|null,plan?:string}>();
+  const syncedPlan=access?.tenant===activeTenantId && access?.session===currentSessionId ? access?.plan : undefined;
   const isMainTenant = activeTenantId === "veg-main-001";
   const initialCache = getCachedTenantData(activeTenantId);
 
@@ -249,6 +251,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           // An older full read must not remove an order just received from another device.
           await offlineRepository.saveFullTenantState(activeTenantId,
             beforeRead === orderRevision ? d : {...d, orders:undefined});
+          if(active && d.plan) setAccess(old=>old?.tenant===activeTenantId && old.session===currentSessionId && old.plan===d.plan ? old : {tenant:activeTenantId,session:currentSessionId,plan:d.plan});
           lastFull = Date.now();
           await afterSnapshot();
           if (!active) return;
@@ -304,6 +307,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
           // An older full read must not remove an order just received from another device.
           await offlineRepository.saveFullTenantState(activeTenantId,
             beforeRead === orderRevision ? d : {...d, orders:undefined});
+          if(active && d.plan) setAccess(old=>old?.tenant===activeTenantId && old.session===currentSessionId && old.plan===d.plan ? old : {tenant:activeTenantId,session:currentSessionId,plan:d.plan});
           lastFull = Date.now();
           await afterSnapshot();
           if (!active) return;
@@ -418,7 +422,10 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
             if (msg.type === "connection:ready" || (planChanged && msg.tenantId === activeTenantId)) {
               window.dispatchEvent(new CustomEvent("veggiepos_subscription_changed", {detail: {tenantId: activeTenantId}}));
             }
-            if (planChanged) return;
+            if (planChanged) {
+              if(msg.tenantId===activeTenantId) {lastFull=0;void fetchSyncUpdates();}
+              return;
+            }
             if (msg.type === "pong" || msg.type === "connection:ready") {
               return;
             }
@@ -520,7 +527,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   useEffect(()=>{
     if(!isLoadedRef.current || loadedTenantIdRef.current!==activeTenantId || !currentSessionId || !["Owner","Manager"].includes(currentStaff?.role || "")) return;
     const baseline=JSON.parse(lastFetchedStateRef.current || "{}");
-    const current:any={menuItems,ingredients,recipes,...(currentStaff?.role==="Owner"?{settings}:{})};
+    const current:any={menuItems,...(syncedPlan && syncedPlan!=="free"?{ingredients,recipes}:{}),...(currentStaff?.role==="Owner"?{settings}:{})};
     const payload:any={},deletions:any={};
     const clean=(row:any)=>{const {tenantId,branchId,deviceId,updatedAt,createdAt,untrackedConsumption,...safe}=row;return safe;};
     for(const key of Object.keys(current)) {
@@ -552,7 +559,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
       } finally {hasPendingChangesRef.current=false;}
     },500);
     return()=>clearTimeout(timer);
-  },[menuItems,ingredients,recipes,staffList,settings,activeTenantId,currentSessionId,currentStaff?.role]);
+  },[syncedPlan,menuItems,ingredients,recipes,staffList,settings,activeTenantId,currentSessionId,currentStaff?.role]);
 
   useEffect(()=>{
     let active = true;
@@ -728,6 +735,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   };
 
   return {
+    syncedPlan,
     menuItems,
     setMenuItems,
     ingredients,

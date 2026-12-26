@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import {PlanContext} from '../src/features/shared/context/PlanContext';
+import {PLAN_LIMITS} from '../shared/planCatalog';
 import React,{act} from 'react';
 import {createRoot,Root} from 'react-dom/client';
 import {beforeEach,afterEach,it,expect,vi} from 'vitest';
@@ -9,7 +11,7 @@ let root:Root,host:HTMLDivElement;const saved=vi.fn(),logout=vi.fn();
 const staff={id:'cashier',name:'Cashier',role:'Cashier',version:2,permissions:['billing']} as any;
 beforeEach(()=>{vi.clearAllMocks();(globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;host=document.createElement('div');document.body.append(host);root=createRoot(host);});
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
-async function render(row=staff){await act(async()=>root.render(<StaffAccessEditor tenantId="test-tenant" staffList={[row]} currentStaffId="owner" onSaved={saved} onDeleted={()=>{}} onOwnChange={logout}/>));}
+async function render(row=staff){await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.enterprise}><StaffAccessEditor tenantId="test-tenant" staffList={[row]} currentStaffId="owner" onSaved={saved} onDeleted={()=>{}} onOwnChange={logout}/></PlanContext.Provider>));}
 async function pin(value:string){await act(async()=>{const input=host.querySelector('input[type=password]')!;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));});}
 async function click(label:string){await act(async()=>Array.from(host.querySelectorAll('button')).find(button=>button.textContent===label)!.click());}
 const response=(status:number,data:any)=>({status,ok:status<400,json:async()=>data});

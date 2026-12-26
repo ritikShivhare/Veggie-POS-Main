@@ -9,7 +9,7 @@ describe("SaaS Control Center billing and analytics",()=>{
     expect(source).toContain('activeAdminTab === "billing"');
     expect(source).toContain('activeAdminTab === "analytics"');
     expect(source).toContain("tenants={localTenants}");
-    expect(billing).toContain("t.usage?.monthlyOrders");
+    expect(billing).toContain("t.usage?.staffCount");
   });
   it("does not display owner PINs or fabricated contact placeholders",()=>{
     expect(source).not.toContain("Owner PIN: {t.ownerPin}");

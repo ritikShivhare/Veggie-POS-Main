@@ -173,21 +173,21 @@ export const MARKETING_GUIDES: readonly MarketingGuide[] = [
   {
     path: "/resources/restaurant-pos-cost-guide",
     title: "Restaurant POS cost and hardware checklist for India",
-    summary: "Check that the plan covers your staff and orders. Ask for prices for the devices, printing, training and other costs your restaurant will need.",
+    summary: "Compare features, staff access and setup costs for your outlet.",
     category: "technology", label: "POS buying guide", updatedAt: "2026-12-07",
     takeaway: "Compare the whole setup and its limits; the software price alone does not tell you the full cost or whether your devices will work.",
     sections: [
       {
         title: "Start with one outlet's requirements",
         paragraphs: [
-          "Count expected order records across a complete billing cycle and list the staff who need active access. Include busy weekends and seasonal peaks. Decide whether you need recipe-linked inventory, a kitchen screen or only basic billing and sales records.",
-          "Each Aatmyam Pos plan covers one outlet for 30 days. The prices below are for that 30-day period. Ask for separate quotes for any devices, setup or other costs your restaurant needs.",
+          "List the staff who need logins and the tasks each person will perform.",
+          "Free Starter is free forever. Paid plans cover one outlet for 30 days. Check hardware costs separately.",
         ],
       },
       {
-        title: "Check the order limit before comparing prices",
+        title: "Compare staff access and features",
         paragraphs: [
-          "Check Billing for current usage, staff limit and plan dates. At an order limit, new order creation can be blocked. Choose a limit that covers your expected orders before a busy service, so you do not have to change plans while customers are waiting.",
+          "Every plan includes unlimited orders. Growth Pro adds stock tracking and recipes. Business Elite adds staff attendance and loyalty.",
         ],
       },
       {
@@ -199,7 +199,7 @@ export const MARKETING_GUIDES: readonly MarketingGuide[] = [
         table: {
           headings: ["Cost or requirement", "What to confirm"],
           rows: [
-            ["Software", "Plan price, order/staff limits and 30-day period"],
+            ["Software", "Plan price, features and staff logins"],
             ["Counter and kitchen devices", "Existing device suitability or a supplier quote"],
             ["Receipt/KOT printing", "Exact printer, paper width, connection and required setup"],
             ["Connectivity", "Reliable internet and a tested way to reconnect"],

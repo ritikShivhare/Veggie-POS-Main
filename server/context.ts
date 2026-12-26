@@ -1,3 +1,4 @@
+import {requiredUpgrade} from './features/billing/PlanAccess';
 import {createRequireSuperAdmin} from "./features/auth/SuperAdminAuth";
 import express from "express";
 import crypto from "crypto";
@@ -270,6 +271,8 @@ export const authMiddleware = async (req: express.Request, res: express.Response
   // Load subscription to enforce read-only restrictions
   const sub = checkedSubscription ?? await getSubscription(tenantId);
   (req as any).subscription = sub;
+  const upgrade=requiredUpgrade(req.path,sub.plan);
+  if(upgrade) return res.status(403).json({success:false,error:'PLAN_REQUIRED',message:upgrade+' is required for this feature.'});
 
   const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
   if (sub.isReadOnly && isMutation && !/\/billing\//.test(req.path)) {

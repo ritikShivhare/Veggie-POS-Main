@@ -1,3 +1,4 @@
+import {usePlan} from '../shared/context/PlanContext';
 import DishImage from "../../components/DishImage";
 import {registerBills} from '../../../shared/reporting';
 import {decimalMultiply,percentOf,sumMoney} from '../../../shared/decimal';
@@ -88,10 +89,12 @@ export default function POSBilling({
     return batch?{...order,items:batch.items,date:batch.createdAt,batchNumber:batch.number}:order;
   };
   // Checkout Form
+  const {features}=usePlan();
   const [orderType, setOrderType] = useState<"Dine-In" | "Takeaway">("Dine-In");
   const [tableNo, setTableNo] = useState("T-01");
   const [customerName, setCustomerName] = useState("");
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
+  const [profileId, setSelectedCustomerId] = useState<string>("");
+  const selectedCustomerId=features.crm?profileId:"";
   const [paymentSync, setPaymentSync] = useState<Record<string, "pending" | "attention">>({});
   const [cashTimes,setCashTimes]=useState<Record<string,string>>({});
   const candidates=matchingBills(orders.filter(o=>!paymentSync[o.id]),orderType,tableNo,selectedCustomerId);
@@ -634,7 +637,7 @@ export default function POSBilling({
 
               {/* Active User & Cash Drawer Actions */}
               <div className="flex items-center gap-2">
-                <button
+                {features.floorMap && <><button
                   onClick={() => setShowFloorMap(!showFloorMap)}
                   className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm border ${
                     showFloorMap
@@ -649,7 +652,7 @@ export default function POSBilling({
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 font-mono text-blue-800">
                     {orderType === "Dine-In" ? tableNo : "Takeaway"}
                   </span>
-                </button>
+                </button></>}
 
                 <div className="bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono text-slate-500 shadow-sm">
                   {currentStaff.role}: <span className="text-blue-600 font-bold">{currentStaff.name}</span>
@@ -658,7 +661,7 @@ export default function POSBilling({
             </div>
 
             {/* Live Interactive Visual Floor Map (Collapsible) */}
-            {showFloorMap && (
+            {features.floorMap && showFloorMap && (
               <div className="mb-5 bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm animate-fade-in shrink-0">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
@@ -1287,8 +1290,8 @@ export default function POSBilling({
             </fieldset>
           )}
           {/* Loyalty Guest Selection */}
-          <div className="space-y-1 bg-slate-100 p-2.5 rounded-xl border border-slate-200/50">
-            <label className="text-[9px] text-slate-500 font-bold uppercase tracking-wider block">Registered Loyalty Guest (Optional)</label>
+          {features.crm && <><div className="space-y-1 bg-slate-100 p-2.5 rounded-xl border border-slate-200/50">
+            <label className="text-[9px] text-slate-500 font-bold uppercase tracking-wider block">Registered customer (optional)</label>
             <select
               disabled={Boolean(appendTarget)}
               value={selectedCustomerId}
@@ -1309,15 +1312,15 @@ export default function POSBilling({
               className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-500 text-slate-800 shadow-sm font-semibold"
               id="pos-loyalty-customer-select"
             >
-              <option value="">-- No Loyalty Profile (Walk-in) --</option>
+              <option value="">-- No profile (Walk-in) --</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.phone}){canSettle?` - ${c.loyaltyPoints} pts`:''}
+                  {c.name} ({c.phone}){features.loyalty && canSettle?` - ${c.loyaltyPoints} pts`:''}
                 </option>
               ))}
             </select>
 
-            {selectedCustomer && canSettle && (
+            {features.loyalty && selectedCustomer && canSettle && (
               <div className="mt-2 flex items-center justify-between text-xs bg-amber-500/10 border border-amber-500/20 px-2 py-1.5 rounded-lg">
                 <div className="flex items-center gap-1.5 text-amber-800">
                   <Coins className="w-3.5 h-3.5" />
@@ -1326,7 +1329,7 @@ export default function POSBilling({
 
               </div>
             )}
-          </div>
+          </div></>}
 
           {/* Conditional inputs */}
           <div className="space-y-2">

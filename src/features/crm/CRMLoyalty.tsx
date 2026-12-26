@@ -1,3 +1,4 @@
+import {usePlan} from '../shared/context/PlanContext';
 import { ApiClient } from "../shared/services/api";
 import { offlineRepository,OutboxProcessor } from "../shared/services/offline";
 import React, { useState, useEffect } from "react";
@@ -29,7 +30,8 @@ interface CRMLoyaltyProps {
 
 export default function CRMLoyalty({ customers, setCustomers }: CRMLoyaltyProps) {
   const { currentStaff, activeTenant } = useAppContext();
-  const canAdjustPoints = ["Owner", "Manager"].includes(currentStaff?.role || "");
+  const {loyalty}=usePlan().features;
+  const canAdjustPoints = loyalty && ["Owner", "Manager"].includes(currentStaff?.role || "");
   const [savingGuest, setSavingGuest] = useState(false);
   const [guestMessage, setGuestMessage] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -233,10 +235,10 @@ export default function CRMLoyalty({ customers, setCustomers }: CRMLoyaltyProps)
                     <p className="font-bold text-slate-800 text-xs truncate">{c.name}</p>
                     <p className="text-[10px] text-slate-500 font-mono mt-0.5">{c.phone}</p>
                   </div>
-                  <div className="flex items-center gap-1 bg-yellow-50 text-yellow-700 border border-yellow-100 px-2 py-1 rounded-lg text-[10px] font-bold">
+                  {loyalty && <><div className="flex items-center gap-1 bg-yellow-50 text-yellow-700 border border-yellow-100 px-2 py-1 rounded-lg text-[10px] font-bold">
                     <Coins className="w-3 h-3" />
                     <span>{c.loyaltyPoints} pts</span>
-                  </div>
+                  </div></>}
                 </button>
               );
             })
@@ -263,7 +265,7 @@ export default function CRMLoyalty({ customers, setCustomers }: CRMLoyaltyProps)
               </div>
 
               {/* LOYALTY CARD HIGHLIGHT */}
-              <div className="bg-gradient-to-br from-amber-500 to-yellow-500 text-slate-950 p-4 rounded-xl shadow-md min-w-[180px] text-right flex flex-col justify-between">
+              {loyalty && <><div className="bg-gradient-to-br from-amber-500 to-yellow-500 text-slate-950 p-4 rounded-xl shadow-md min-w-[180px] text-right flex flex-col justify-between">
                 <div className="flex items-center justify-between text-[9px] uppercase tracking-wider font-extrabold text-amber-900/80">
                   <span>Loyalty Account</span>
                   <Coins className="w-3.5 h-3.5 text-amber-900" />
@@ -275,7 +277,7 @@ export default function CRMLoyalty({ customers, setCustomers }: CRMLoyaltyProps)
                 <div className="text-[9px] font-medium text-amber-900 font-sans mt-1">
                   1 Point = 1.00 INR on Billing
                 </div>
-              </div>
+              </div></>}
             </div>
 
             {/* BENTO GRID SECTIONS: GUEST PROFILE & METRICS */}
@@ -565,7 +567,7 @@ export default function CRMLoyalty({ customers, setCustomers }: CRMLoyaltyProps)
               <ul className="divide-y divide-slate-100">{order.items.map((item, index) => <li key={index} className="py-2"><div className="flex justify-between gap-3"><span>{item.quantity} × {item.menuItem?.name || "Menu item"}</span><span>₹{((item.menuItem?.price || 0) * item.quantity).toFixed(2)}</span></div>{(item.note || item.notes) && <p className="text-xs text-slate-500">{item.note || item.notes}</p>}</li>)}</ul>
               <div className="flex flex-wrap justify-between gap-3 text-xs text-slate-600"><span>Subtotal ₹{order.subtotal.toFixed(2)}</span><span>Tax ₹{order.tax.toFixed(2)}</span><span>Discount ₹{(order.discount || 0).toFixed(2)}</span></div>
               <p className="font-bold">Total ₹{order.total.toFixed(2)} · {order.paymentMethod}</p>
-              <p className="text-xs text-slate-600">Points earned: {order.earnedPoints ?? "Not recorded"} · Points used: {order.redeemedPoints ?? "Not recorded"}</p>
+              {loyalty && <><p className="text-xs text-slate-600">Points earned: {order.earnedPoints ?? "Not recorded"} · Points used: {order.redeemedPoints ?? "Not recorded"}</p></>}
             </article>)}
           </div>
       </Dialog>

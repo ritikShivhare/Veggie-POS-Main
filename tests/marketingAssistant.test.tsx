@@ -52,10 +52,10 @@ it("answers the Hindi suggestion without an admin escalation, provider request o
 
 it("keeps an explicit Hindi request across English-keyword follow-ups and supports switching back", async () => {
   await open(); await ask("अब से केवल हिंदी में जवाब दें। प्लान बताइए।"); await ask("pricing");
-  expect(lastAnswer().textContent).toContain("Owner के अतिरिक्त 10");
+  expect(lastAnswer().textContent).toContain("Owner के अतिरिक्त 15");
   expect(host.querySelector('select')?.value).toBe("hi");
   await ask("Please reply in English. What is included in this plan?");
-  expect(lastAnswer().textContent).toContain("Owner + 10");
+  expect(lastAnswer().textContent).toContain("Owner + 15");
   expect(host.querySelector('select')?.value).toBe("en");
 });
 
@@ -63,7 +63,7 @@ it("lets a chosen Hinglish language control replies to English questions", async
   await open(); await act(async () => {
     const select = host.querySelector('select')!; select.value = "hinglish"; select.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await ask("What are the plans?"); expect(lastAnswer().textContent).toContain("Owner ke alawa 10");
+  await ask("What are the plans?"); expect(lastAnswer().textContent).toContain("Owner ke alawa 15");
 });
 
 it("shows valid policy links and an honest reply to an unknown question", async () => {

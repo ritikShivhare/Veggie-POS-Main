@@ -1,3 +1,4 @@
+import {usePlan} from '../context/PlanContext';
 import NotificationRoutingSettings from './NotificationRoutingSettings';
 import OwnerAuditReadOnly from './OwnerAuditReadOnly';
 import SessionManagementDashboard from './SessionManagementDashboard';
@@ -59,6 +60,7 @@ export default function SettingsPanel({
   tenants,
   setTenants
 }: SettingsPanelProps) {
+  const {features}=usePlan();
   const [receiptPaperSize, setReceiptPaperSize] = useState<ReceiptPaperSize>(getReceiptPaperSize);
   const [testingSlack, setTestingSlack] = useState(false);
   // Keep partially typed discount values out of the 500ms autosave pipeline.
@@ -907,7 +909,7 @@ export default function SettingsPanel({
 
             <div className="space-y-4 divide-y divide-slate-100 text-slate-700 text-xs">
 
-              <div className="flex items-center justify-between py-3">
+              {features.advancedInventory && <><div className="flex items-center justify-between py-3">
                 <div>
                   <h3 className="font-bold text-slate-800 text-sm">Auto-Deduct Stock on POS Orders</h3>
                   <p className="text-slate-500 mt-0.5">Automatically subtract ingredients from raw ledger when checkout completes.</p>
@@ -957,7 +959,7 @@ export default function SettingsPanel({
                   onChange={(e) => setSettings({ ...settings, managerCanEditRecipes: e.target.checked })}
                   className="w-4 h-4 accent-blue-600 cursor-pointer"
                 />
-              </div>
+              </div></>}
 
               <div className="flex items-center justify-between py-3 pt-4">
                 <div>
@@ -972,7 +974,7 @@ export default function SettingsPanel({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 py-3 pt-4">
+              {features.discounts && <><div className="flex flex-wrap items-center justify-between gap-3 py-3 pt-4">
                 <label htmlFor="settings-standard-discount" className="text-sm font-semibold text-slate-800">Preset discount allowed without Manager PIN (%)</label>
                 <input id="settings-standard-discount" type="number" min={0} max={100} step={1} value={settings.standardDiscountPercentage ?? 0} onChange={e=>{const value=Number(e.target.value);if(Number.isInteger(value)&&value>=0&&value<=100)setSettings({...settings,standardDiscountPercentage:value});}} className="min-h-11 w-24 rounded-lg border border-slate-300 px-3 text-base"/>
                 <p className="w-full text-xs text-slate-600">Custom discounts always require approval. The maximum discount limit still applies.</p>
@@ -1010,7 +1012,7 @@ export default function SettingsPanel({
                   />
                   <span className="font-mono text-xs font-bold text-slate-400">%</span>
                 </div>
-              </div>
+              </div></>}
 
             </div>
 

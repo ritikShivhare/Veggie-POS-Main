@@ -17,11 +17,11 @@ beforeEach(async()=>{
 });
 async function request(path:string,body?:any,key?:string){return fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','x-session-id':token,...(key?{'idempotency-key':key}:{})},body:body===undefined?undefined:JSON.stringify(body)});}
 describe('lifecycle command boundaries',()=>{
- it('serializes concurrent creation at the last cycle order slot, including offline commands',async()=>{
+ it('serializes concurrent creation beyond the former order limit, including offline commands',async()=>{
   await getSubscription(tenant);await db.saveSlice(tenant,'orders',Array.from({length:29},(_,i)=>({id:'old'+i,date:new Date().toISOString(),created_at:new Date().toISOString(),status:'Completed'})));
   const order=(id:string)=>({id,items:[{menuItemId:'meal',quantity:1}],status:'Completed',paymentMethod:'Cash'});
   const responses=await Promise.all([request('/orders',order('a'),'cycle-command-a'),request('/sync/outbox',{operationId:'op-b',entityType:'order',operationType:'CREATE',entityId:'b',payload:order('b')},'cycle-command-b')]);
-  expect(responses.map(r=>r.status).sort()).toEqual([200,403]);expect((await db.getSlice(tenant,'orders'))!.length).toBe(30);
+  expect(responses.map(r=>r.status).sort()).toEqual([200,200]);expect((await db.getSlice(tenant,'orders'))!.length).toBe(31);
  });
  it('rejects Free inventory and sync writes while billing remains accessible',async()=>{
   expect((await request('/ingredients',{id:'rice',name:'Rice'})).status).toBe(403);
@@ -42,7 +42,7 @@ describe('lifecycle command boundaries',()=>{
   const r=await request('/orders',{id:'late',items:[{menuItemId:'meal',quantity:1}]},'expired-trial-order');expect([401,403]).toContain(r.status);expect(await db.getSlice(tenant,'orders')).toEqual([]);
  });
  it('caps concurrent AI generations without charging failed or simulated reports',async()=>{
-  await saveSubscription(tenant,{plan:'pro',status:'active',isReadOnly:false,inventoryFrozen:false});
+  await saveSubscription(tenant,{plan:'enterprise',status:'active',isReadOnly:false,inventoryFrozen:false});
   const release:Function[]=[];const started=Array.from({length:5},()=>runAiReport(tenant,()=>new Promise<any>(r=>release.push(r))));
   while(release.length<5) await new Promise(r=>setTimeout(r,1));
   await expect(runAiReport(tenant,async()=>({isSimulated:false}))).rejects.toMatchObject({code:'AI_DAILY_LIMIT'});
@@ -78,4 +78,34 @@ it('checks only scoped orders with the same permissions and service status as fu
  expect(fast.data.orders[0]).not.toHaveProperty('managerPin');
  expect(fast.data.menuItems).toBeUndefined();
  expect((await request('/sync?scope=orders&tenantId=wrong')).status).toBe(403);
+});
+it('enforces revised feature access on the same session and preserves data on downgrade',async()=>{
+ const setPlan=(plan:'enterprise'|'pro'|'free')=>saveSubscription(tenant,{plan,status:'active',isReadOnly:false,inventoryFrozen:plan==='free'});
+ await db.saveSlice(tenant,'customers',[{id:'guest',name:'Guest',loyaltyPoints:42,totalVisits:2}]);
+ await db.saveSlice(tenant,'ingredients',[{id:'rice',name:'Rice',unit:'g',currentStock:300}]);
+ await db.saveSlice(tenant,'shifts',[{id:'saved',status:'Completed'}]);
+ for(const plan of ['enterprise','pro','free','pro','enterprise'] as const){
+  await setPlan(plan);
+  const result=await (await request('/sync')).json();
+  expect(result.data.plan).toBe(plan);
+  expect(result.data.menuItems[0].name).toBe('Meal');
+  expect(result.data.ingredients?.[0]?.currentStock).toBe(plan==='free'?undefined:300);
+  expect(result.data.customers?.[0]?.totalVisits).toBe(plan==='free'?undefined:2);
+  expect(result.data.customers?.[0]?.loyaltyPoints).toBe(plan==='enterprise'?42:undefined);
+  expect(result.data.shifts?.[0]?.id).toBe(plan==='enterprise'?'saved':undefined);
+  expect((await request('/customers')).status).toBe(plan==='free'?403:200);
+  expect((await request('/shifts')).status).toBe(plan==='enterprise'?200:403);
+  if(plan!=='enterprise'){
+    expect((await request('/customers/guest/points',{delta:1,reason:'manual'})).status).toBe(403);
+    expect((await request('/reports/generate',{})).status).toBe(403);
+    expect((await request('/duty-schedules')).status).toBe(403);
+  }
+ }
+});
+it('allows one fixed staff login on Free and protects the owner',async()=>{
+ const row={name:'Counter',role:'Cashier',pin:'48372',permissions:['reports','settings','inventory']};
+ const first=await request('/staff',{...row,id:'counter'});
+ expect((await first.json()).data.permissions).toEqual(['billing']);
+ expect((await request('/staff',{...row,id:'second',pin:'47392'})).status).toBe(403);
+ expect((await request('/sync',{staffList:[row]})).status).toBe(400);
 });

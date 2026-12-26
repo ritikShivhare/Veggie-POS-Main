@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import {PlanContext} from '../src/features/shared/context/PlanContext';
+import {PLAN_LIMITS} from '../shared/planCatalog';
 import React, {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
@@ -10,8 +12,8 @@ afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 const order=(status:string,total:number,paid=false):any=>({id:status+total,orderNumber:'2026-11-18/001',date:new Date().toISOString(),status,total,paidAt:paid?new Date().toISOString():undefined,items:[],paymentMethod:'Cash',type:'Dine-In'});
 async function render(orders:any[],revenue=0) {
  const navigate=vi.fn(),generate=vi.fn();
- await act(async()=>root.render(<Dashboard orders={orders} ingredients={[]} shifts={[]} setActiveTab={navigate} handleGenerateAIReport={generate}
-   dashboardStats={{totalRevenue:revenue,cashRevenue:revenue,upiRevenue:0,totalOrders:orders.length,activeShiftsCount:0,lowStockItems:[],totalStockValue:0,topSellingItems:[]}}/>));
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.enterprise}><Dashboard orders={orders} ingredients={[]} shifts={[]} setActiveTab={navigate} handleGenerateAIReport={generate}
+   dashboardStats={{totalRevenue:revenue,cashRevenue:revenue,upiRevenue:0,totalOrders:orders.length,activeShiftsCount:0,lowStockItems:[],totalStockValue:0,topSellingItems:[]}}/></PlanContext.Provider>));
  return {navigate,generate};
 }
 async function click(label:string){await act(async()=>{Array.from(host.querySelectorAll('button')).find(e=>e.textContent?.trim()===label)!.click();});}

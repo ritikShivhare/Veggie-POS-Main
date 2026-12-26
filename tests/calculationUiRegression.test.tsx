@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import {PlanContext} from '../src/features/shared/context/PlanContext';
+import {PLAN_LIMITS} from '../shared/planCatalog';
 import React,{act} from 'react';
 import {createRoot,Root} from 'react-dom/client';
 import {beforeEach,afterEach,afterAll,expect,it,vi} from 'vitest';
@@ -87,7 +89,7 @@ const stock={id:'flour',name:'Flour',unit:'kg',currentStock:10,minStock:0,costPe
 const dish={id:'meal',name:'Meal',price:100,category:'Main',isAvailable:true};
 async function inventory(extra:any={}){
  const callbacks={onUpdateIngredients:vi.fn(),onUpdateRecipes:vi.fn(),onUpdateMenuItems:vi.fn(),onAddPurchase:vi.fn()};
- await act(async()=>root.render(<InventoryManagement ingredients={[stock]} menuItems={[dish] as any} recipes={[]} purchases={[]} settings={settings as any} currentStaff={owner} {...callbacks} {...extra}/>));return callbacks;
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.pro}><InventoryManagement ingredients={[stock]} menuItems={[dish] as any} recipes={[]} purchases={[]} settings={settings as any} currentStaff={owner} {...callbacks} {...extra}/></PlanContext.Provider>));return callbacks;
 }
 async function input(selector:string,value:string){const el=host.querySelector(selector) as HTMLInputElement;await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));});}
 async function tap(selector:string){await act(async()=>(host.querySelector(selector) as HTMLElement).click());}

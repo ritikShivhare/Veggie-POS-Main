@@ -153,6 +153,7 @@ describe('Server-authoritative combined checkout',()=>{
   expect(await db.getSlice(tenant,'payments')).toEqual([]);
  });
  it('applies loyalty only once on the combined bill, preserving the post-tax credit rule',async()=>{
+  await db.saveObject(tenant,'subscription_v1',{plan:'enterprise',status:'active',isReadOnly:false,inventoryFrozen:false});
   await db.saveSlice(tenant,'customers',[{id:'guest',name:'Guest',loyaltyPoints:20,totalVisits:0,totalSpend:0,lastVisited:''}]);
   const first=await create(1,'guest');expect((await db.getSlice<any>(tenant,'customers'))?.[0].loyaltyPoints).toBe(20);
   const next=await append(first);const paid=await pay(next,{redeemPoints:true,amount:190});
@@ -172,4 +173,15 @@ describe('Server-authoritative combined checkout',()=>{
   const order=await create();expect(matchingBills([order],'Dine-In','t-01','')).toHaveLength(1);
   expect(matchingBills([order],'Takeaway','','same-name')).toHaveLength(0);
  });
+});
+it('retains Pro customer history without issuing or spending points, including across plan changes',async()=>{
+ await db.saveSlice(tenant,'customers',[{id:'guest',name:'Guest',loyaltyPoints:20,totalVisits:0,totalSpend:0,lastVisited:''}]);
+ const bill=await create(1,'guest');
+ await expect(pay(bill,{redeemPoints:true})).rejects.toMatchObject({code:'LOYALTY_PLAN_REQUIRED'});
+ await pay(bill);
+ expect((await db.getSlice<any>(tenant,'customers'))?.[0]).toMatchObject({loyaltyPoints:20,totalVisits:1,totalSpend:105});
+ const before=(await db.getSlice<any>(tenant,'ingredients'))![0].currentStock;
+ await db.saveObject(tenant,'subscription_v1',{plan:'free',status:'active',isReadOnly:false,inventoryFrozen:false});
+ await create();
+ expect((await db.getSlice<any>(tenant,'ingredients'))![0].currentStock).toBe(before);
 });

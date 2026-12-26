@@ -1,3 +1,5 @@
+import {PlanContext} from './features/shared/context/PlanContext';
+import {planFor} from '../shared/planCatalog';
 import {updateDocumentSeo} from "./features/marketing/seo";
 import {startVisiblePolling} from './features/shared/utils/visiblePolling';
 import SyncQueueStatus from "./features/shared/components/SyncQueueStatus";
@@ -101,10 +103,16 @@ function AppContent() {
     activeShift,
     handleLoginSuccess,
     handleLogout,
-    handleShiftAction
+    handleShiftAction, syncedPlan
   } = useAppContext();
+  const plan=planFor(syncedPlan);
+  const features=plan.features;
 
-  const [activeTab, setActiveTab] = useState<string>("dashboard");
+  const [requestedTab, setActiveTab] = useState<string>("dashboard");
+  const restricted = (requestedTab==='dashboard' && !features.basicReports) ||
+    (requestedTab==='crm' && !features.crm) || (requestedTab==='ai-reports' && !features.aiCopilot) ||
+    (requestedTab==='shifts' && !features.shifts && currentStaff?.role!=='Owner');
+  const activeTab = restricted ? 'billing' : requestedTab;
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   useEffect(() => {
     if (currentStaff && currentStaff.role !== "Owner" && ["dashboard", "ai-reports"].includes(activeTab)) {
@@ -427,6 +435,7 @@ function AppContent() {
   }
 
   return (
+    <PlanContext.Provider value={plan}>
     <div className="h-screen w-full flex bg-[#f8fafc] text-[#1e293b] font-sans overflow-hidden select-none">
 
       <Sidebar
@@ -462,8 +471,8 @@ function AppContent() {
               {activeTab === "kds" && "Kitchen Assembly Line"}
               {activeTab === "crm" && "Customer Relations (CRM)"}
               {activeTab === "delivery" && "Food Delivery Channel Gateway"}
-              {activeTab === "inventory" && "Raw Supplies Ledger"}
-              {activeTab === "shifts" && "Attendance & Shifts"}
+              {activeTab === "inventory" && (features.advancedInventory?"Raw Supplies Ledger":"Menu Management")}
+              {activeTab === "shifts" && (features.shifts?"Attendance & Shifts":"Staff Logins")}
               {activeTab === "ai-reports" && "Business Audit & Strategy"}
               {activeTab === "jobs" && "Background Jobs Command Center"}
               {activeTab === "notifications" && "Central Notification Center"}
@@ -497,7 +506,7 @@ function AppContent() {
               )}
             </button>
 
-            {activeTab === "dashboard" && currentStaff.role === "Owner" && (
+            {features.aiCopilot && activeTab === "dashboard" && currentStaff.role === "Owner" && (
               <button
                 onClick={() => {
                   // Navigate only. The Owner explicitly generates a report inside Reports.
@@ -559,9 +568,9 @@ function AppContent() {
           {activeTab === "dashboard" && (
             <Dashboard
               dashboardStats={dashboardStats}
-              ingredients={ingredients}
+              ingredients={features.advancedInventory?ingredients:[]}
               orders={orders}
-              shifts={shifts}
+              shifts={features.shifts?shifts:[]}
               setActiveTab={setActiveTab}
               handleGenerateAIReport={handleGenerateAIReport}
               activeTenant={activeTenant}
@@ -572,15 +581,15 @@ function AppContent() {
           {activeTab === "billing" && (
             <POSBilling
               menuItems={menuItems}
-              ingredients={ingredients}
-              recipes={recipes}
+              ingredients={features.advancedInventory?ingredients:[]}
+              recipes={features.advancedInventory?recipes:[]}
               settings={settings}
               currentStaff={currentStaff}
               onOrderCreated={handleOrderCreated}
               onUpdateIngredients={handleUpdateIngredients}
               orders={orders}
               onUpdateOrderStatus={handleUpdateOrderStatus}
-              customers={customers}
+              customers={features.crm?customers:[]}
               setCustomers={setCustomers}
               activeTenant={activeTenant}
             />
@@ -603,7 +612,7 @@ function AppContent() {
 
           {activeTab === "crm" && (
             <CRMLoyalty
-              customers={customers}
+              customers={features.crm?customers:[]}
               setCustomers={setCustomers}
             />
           )}
@@ -619,10 +628,10 @@ function AppContent() {
           )}
 
           {activeTab === "inventory" && (
-            <InventoryManagement
-              ingredients={ingredients}
+            <InventoryManagement key={plan.label}
+              ingredients={features.advancedInventory?ingredients:[]}
               menuItems={menuItems}
-              recipes={recipes}
+              recipes={features.advancedInventory?recipes:[]}
               purchases={purchases}
               settings={settings}
               currentStaff={currentStaff}
@@ -634,8 +643,8 @@ function AppContent() {
           )}
 
           {activeTab === "shifts" && (
-            <StaffShifts
-              shifts={shifts}
+            <StaffShifts key={plan.label}
+              shifts={features.shifts?shifts:[]}
               activeShift={activeShift}
               onShiftAction={handleShiftAction}
               currentStaff={currentStaff}
@@ -659,8 +668,8 @@ function AppContent() {
                 reportError={reportError}
                 aiReport={aiReport}
                 dashboardStats={dashboardStats}
-                ingredients={ingredients}
-                shifts={shifts}
+                ingredients={features.advancedInventory?ingredients:[]}
+                shifts={features.shifts?shifts:[]}
                 orders={orders}
                 setActiveTab={setActiveTab}
               />
@@ -736,13 +745,13 @@ function AppContent() {
                 staffList={staffList}
                 setStaffList={setStaffList}
                 menuItems={menuItems}
-                ingredients={ingredients}
-                recipes={recipes}
+                ingredients={features.advancedInventory?ingredients:[]}
+                recipes={features.advancedInventory?recipes:[]}
                 orders={orders}
-                customers={customers}
+                customers={features.crm?customers:[]}
                 setCustomers={setCustomers}
                 purchases={purchases}
-                shifts={shifts}
+                shifts={features.shifts?shifts:[]}
                 handleLogout={handleLogout}
                 currentSessionId={currentSessionId}
                 tenants={tenants}
@@ -811,6 +820,7 @@ function AppContent() {
         </div>
       )}
     </div>
+    </PlanContext.Provider>
   );
 }
 

@@ -102,7 +102,7 @@ export default function MarketingAssistant() {
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 border-t border-[#EAE5DA] p-3 text-xs">
           <button type="button" className="rounded-lg border border-[#D5E3C8] p-2" onClick={() => send("Aatmyam Pos की मुख्य सुविधाएँ हिंदी में बताइए।", "hi")}>{text.features}</button>
-          <button type="button" className="rounded-lg border border-[#D5E3C8] p-2" onClick={() => send(({ en: "What are the plans and limits?", hi: "प्लान की कीमत और staff तथा order की सीमाएँ क्या हैं?", hinglish: "Plans ki kimat aur staff aur order limits kya hain?" })[language])}>{text.pricing}</button>
+          <button type="button" className="rounded-lg border border-[#D5E3C8] p-2" onClick={() => send(({ en: "What are the plans and limits?", hi: "प्लान की कीमत और staff login की सीमाएँ क्या हैं?", hinglish: "Plans ki kimat aur staff login limits kya hain?" })[language])}>{text.pricing}</button>
           <button type="button" className="rounded-lg border border-[#D5E3C8] p-2" onClick={() => send(({ en: "How do I book a demo?", hi: "डेमो कैसे माँगें?", hinglish: "Demo kaise maangein?" })[language])}>{text.demo}</button>
         </div>
         <form onSubmit={event => { event.preventDefault(); if (!composing.current) send(); }} className="shrink-0 border-t border-[#EAE5DA] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

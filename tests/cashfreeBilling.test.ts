@@ -8,26 +8,26 @@ const tenant='test-cashfree',db=Database.getInstance();
 let gateway: any;
 const customer={name:'Test owner',email:'owner@example.com',phone:'9876543210'};
 beforeEach(()=>{(db as any).tablesByTenant[tenant]={};(db as any).objectsByTenant[tenant]={};(db as any).objectsByTenant['saas-admin']={};
- gateway={payments:vi.fn(async()=>[{payment_status:'SUCCESS',payment_amount:999,payment_currency:'INR',payment_time:new Date().toISOString()}]),refunds:vi.fn(async()=>[]),create:vi.fn(async (p:any)=>({...p,link_status:'ACTIVE',link_url:'https://payments-test.cashfree.com/links/test',link_amount_paid:0})),get:vi.fn(),cancel:vi.fn(async(id:string)=>({link_id:id,link_status:'CANCELLED'})),orders:vi.fn(async()=>({orders:[{order_id:'cashfree-order',order_status:'PAID',order_amount:999,order_currency:'INR'}]}))};});
+ gateway={payments:vi.fn(async()=>[{payment_status:'SUCCESS',payment_amount:499,payment_currency:'INR',payment_time:new Date().toISOString()}]),refunds:vi.fn(async()=>[]),create:vi.fn(async (p:any)=>({...p,link_status:'ACTIVE',link_url:'https://payments-test.cashfree.com/links/test',link_amount_paid:0})),get:vi.fn(),cancel:vi.fn(async(id:string)=>({link_id:id,link_status:'CANCELLED'})),orders:vi.fn(async()=>({orders:[{order_id:'cashfree-order',order_status:'PAID',order_amount:499,order_currency:'INR'}]}))};});
 afterEach(()=>vi.unstubAllEnvs());
 const create=(key='request-1',plan:'pro'|'enterprise'='pro')=>billing.createPaymentLink(tenant,plan,key,customer,gateway);
-function paid(link:any,extra={}){gateway.get.mockResolvedValue({link_id:link.id,link_status:'PAID',link_currency:'INR',link_amount:999,link_amount_paid:999,...extra});}
+function paid(link:any,extra={}){gateway.get.mockResolvedValue({link_id:link.id,link_status:'PAID',link_currency:'INR',link_amount:499,link_amount_paid:499,...extra});}
 describe('Cashfree billing boundary',()=>{
  it('verifies exact raw bytes with constant-time HMAC comparison',()=>{
-  const raw=Buffer.from('{"price":999.00}'),ts=String(Date.now()),sig=crypto.createHmac('sha256','secret').update(ts).update(raw).digest('base64');
-  expect(verifyCashfreeSignature(raw,sig,ts,'secret')).toBe(true);expect(verifyCashfreeSignature(Buffer.from('{"price":999}'),sig,ts,'secret')).toBe(false);expect(verifyCashfreeSignature(raw,'bad',ts,'secret')).toBe(false);
+  const raw=Buffer.from('{"price":499.00}'),ts=String(Date.now()),sig=crypto.createHmac('sha256','secret').update(ts).update(raw).digest('base64');
+  expect(verifyCashfreeSignature(raw,sig,ts,'secret')).toBe(true);expect(verifyCashfreeSignature(Buffer.from('{"price":499}'),sig,ts,'secret')).toBe(false);expect(verifyCashfreeSignature(raw,'bad',ts,'secret')).toBe(false);
  });
  it('does not make any network request without configured Cashfree mode and credentials',async()=>{
   vi.stubEnv('CASHFREE_APP_ID','');await expect(new CashfreeClient().get('anything')).rejects.toMatchObject({status:503});
  });
  it('creates a server-priced 60 minute link, with no partial payment or outbound notifications',async()=>{
   const before=Date.now(),link=await create();const input=gateway.create.mock.calls[0][0];
-  expect(input.link_amount).toBe(999);expect(input.link_partial_payments).toBe(false);expect(input.link_notify).toEqual({send_email:false,send_sms:false});expect(Date.parse(input.link_expiry_time)-before).toBeGreaterThanOrEqual(3599000);expect(link.status).toBe('ACTIVE');
+  expect(input.link_amount).toBe(499);expect(input.link_partial_payments).toBe(false);expect(input.link_notify).toEqual({send_email:false,send_sms:false});expect(Date.parse(input.link_expiry_time)-before).toBeGreaterThanOrEqual(3599000);expect(link.status).toBe('ACTIVE');
  });
  it('retries the same intent after provider timeout and cancels a prior link before replacement',async()=>{
   gateway.create.mockRejectedValueOnce(new Error('timeout'));await expect(create()).rejects.toThrow('timeout');
   const recovered=await create();expect(gateway.create.mock.calls[0][0].link_id).toBe(gateway.create.mock.calls[1][0].link_id);
-  gateway.get.mockResolvedValue({link_id:recovered.id,link_status:'ACTIVE',link_currency:'INR',link_amount:999,link_amount_paid:0});
+  gateway.get.mockResolvedValue({link_id:recovered.id,link_status:'ACTIVE',link_currency:'INR',link_amount:499,link_amount_paid:0});
   await create('request-2');expect(gateway.cancel).toHaveBeenCalledWith(recovered.id);
  });
  it('uses backend status verification and activates once across repeated reconciliation',async()=>{
@@ -57,7 +57,7 @@ it('releases an expired intent that Cashfree confirms was never created',async()
 });
 it('reconciles a missed refund webhook from authoritative refund status',async()=>{
  const link=await create();paid(link);await billing.reconcilePayment(tenant,link.id,gateway);
- gateway.refunds.mockResolvedValue([{refund_status:'SUCCESS',refund_amount:999}]);await billing.reconcilePayment(tenant,link.id,gateway);
+ gateway.refunds.mockResolvedValue([{refund_status:'SUCCESS',refund_amount:499}]);await billing.reconcilePayment(tenant,link.id,gateway);
  expect((await getSubscription(tenant)).financialReview).toBe(true);expect((await getSubscription(tenant)).plan).toBe('free');
 });
 it('routes chargebacks by server-owned Cashfree order mapping',async()=>{
@@ -78,7 +78,7 @@ describe('Cashfree delayed/replayed webhook regression',()=>{
   const signature=crypto.createHmac('sha256','test-secret').update(oldTimestamp).update(raw).digest('base64');
   expect(verifyCashfreeSignature(raw,signature,oldTimestamp,'test-secret')).toBe(true);
   expect(verifyCashfreeSignature(Buffer.concat([raw,Buffer.from(' ')]),signature,oldTimestamp,'test-secret')).toBe(false);
-  gateway.get.mockResolvedValue({link_id:link.id,link_status:'ACTIVE',link_currency:'INR',link_amount:999,link_amount_paid:0});
+  gateway.get.mockResolvedValue({link_id:link.id,link_status:'ACTIVE',link_currency:'INR',link_amount:499,link_amount_paid:0});
   await billing.processCashfreeEvent(event,'delayed-event-01',gateway);
   expect((await getSubscription(tenant)).plan).toBe('free');
   // The same webhook body is safe to retry only after Cashfree itself confirms payment.
@@ -106,7 +106,7 @@ describe('Cashfree delayed/replayed webhook regression',()=>{
   const link=await create('reversed-event-01');paid(link);
   const paidEvent={type:'PAYMENT_LINK_EVENT',data:{link_id:link.id}};
   await billing.processCashfreeEvent(paidEvent,'paid-event',gateway);
-  const refund={type:'REFUND_STATUS_WEBHOOK',data:{refund:{order_id:'cashfree-order',refund_status:'SUCCESS',refund_amount:999,refund_currency:'INR'}}};
+  const refund={type:'REFUND_STATUS_WEBHOOK',data:{refund:{order_id:'cashfree-order',refund_status:'SUCCESS',refund_amount:499,refund_currency:'INR'}}};
   await billing.processCashfreeEvent(refund,'same-refund-payload',gateway);
   const first=await db.getObject<any>(tenant,'cashfree_event:same-refund-payload');
   expect(first?.processedAt).toBeTruthy();
@@ -140,7 +140,7 @@ describe('7.10 delayed and replayed Cashfree events',()=>{
   const event={type:'PAYMENT_LINK_EVENT',data:{link_id:link.id}};
   await billing.processCashfreeEvent(event,'paid-event-1',gateway);
   expect((await getSubscription(tenant)).plan).toBe('pro');
-  gateway.refunds.mockResolvedValue([{refund_status:'SUCCESS',refund_amount:999}]);
+  gateway.refunds.mockResolvedValue([{refund_status:'SUCCESS',refund_amount:499}]);
   await billing.processCashfreeEvent(event,'paid-event-1',gateway);
   const afterRefund=await getSubscription(tenant);
   expect(afterRefund.plan).toBe('free');

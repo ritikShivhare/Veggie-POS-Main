@@ -93,7 +93,10 @@ export class RunningOrderService {
    const settings:any=await new SettingsRepository().get(tenant) || {};
    const discount:SettlementDiscount=body.discountType===undefined?{type:'percent',value:Number(body.discountPercent??0)}:{type:body.discountType,value:typeof body.discountValue==='number'?body.discountValue:NaN};
    if(!validSettlementDiscount(order.subtotal,discount))throw fail('INVALID_DISCOUNT','Enter a valid discount: 0–100%, or a rupee amount up to the subtotal with at most two decimal places.');
-   const frozen=(await getSubscription(tenant)).frozenKots?.[id];
+   const access=await getSubscription(tenant);
+   if(body.redeemPoints && access.plan!=='enterprise')throw fail('LOYALTY_PLAN_REQUIRED','Loyalty requires Business Elite.');
+   if(discount.value>0 && access.plan==='free')throw fail('DISCOUNT_PLAN_REQUIRED','Discounts require Growth Pro.');
+   const frozen=access.frozenKots?.[id];
    if(frozen && (discount.value>0 || body.redeemPoints))throw fail('FROZEN_KOT','Frozen trial bills keep their recorded total. Settle without new discounts or loyalty redemption.');
    const state={...structuredClone(order.running),frozen:Boolean(frozen)};
    const customer=order.customerId?await new CustomerRepository().getById(tenant,order.customerId):null;
@@ -111,7 +114,7 @@ export class RunningOrderService {
    if(body.paymentMethod==='Cash' && (!isCurrency(Number(body.cashReceived)) || Number(body.cashReceived)<totals.total))throw fail('INSUFFICIENT_CASH','Cash received must cover the final amount.');
    state.billVersion=(state.billVersion ?? order.version ?? 1)+1;state.manualDiscount=totals.manualDiscount;state.discountType=discount.type;state.discountValue=discount.value;state.discountPercent=discount.type==='percent'?discount.value:undefined;state.taxableAmount=totals.taxableAmount;state.approvedBy=approver?.id;
    await saveRunning(tenant,id,state);
-   const discounted=await orders.update(tenant,{...order,...totals,earnedPoints:Math.floor(order.subtotal/100),discountReason:discount.value>0?String(body.discountReason || 'Standard discount'):undefined,authorizerName:approver?.name},order.version,trx);
+   const discounted=await orders.update(tenant,{...order,...totals,earnedPoints:access.plan==='enterprise'?Math.floor(order.subtotal/100):0,discountReason:discount.value>0?String(body.discountReason || 'Standard discount'):undefined,authorizerName:approver?.name},order.version,trx);
    if(customer && totals.redeemedPoints)await new CustomerRepository().update(tenant,{...customer,loyaltyPoints:customer.loyaltyPoints-totals.redeemedPoints},customer.version,trx);
    const result=await FinancialTransactionService.getInstance().executeOrderPayment(tenant,id,{amount:totals.total,paymentMethod:body.paymentMethod,cashReceived:body.paymentMethod==='Cash'?Number(body.cashReceived):undefined,transactionReference:typeof body.transactionReference==='string'?body.transactionReference.slice(0,200):undefined,cashierId:actor.staffId,cashierName:actor.staffName});
    await auditLogService.log(tenant,'SETTLEMENT_PRICED',actor.staffName,`Final bill ${order.orderNumber}`,{orderId:id,subtotal:order.subtotal,discount:totals.discount,discountType:discount.type,discountValue:discount.value,tax:totals.tax,total:totals.total,approvedBy:approver?.id,version:discounted.version},trx);

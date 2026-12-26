@@ -1,3 +1,5 @@
+import {hasSeat,loginPermissions} from '../server/features/billing/PlanAccess';
+import {getSubscription as loginPlan} from '../server/features/billing/SubscriptionLifecycle';
 import {startTrial} from '../server/features/billing/SubscriptionLifecycle';
 import { isActiveStaff } from "../src/features/shared/staffStatus";
 import express from "express";
@@ -658,6 +660,10 @@ router.post("/auth/login", async (req, res) => {
       });
     }
 
+    const {plan}=await loginPlan(effectiveTenantId);
+    const roster=await staffRepo.getAll(effectiveTenantId) || [];
+    if (!hasSeat(matchingUser,roster,plan)) return res.status(403).json({success:false,error:'STAFF_LIMIT',message:'Ask the owner to review active staff logins.'});
+    matchingUser={...matchingUser,permissions:loginPermissions(matchingUser,plan)};
     const session = await sessionService.createSession(
       effectiveTenantId,
       matchingUser.id,

@@ -1,3 +1,4 @@
+import {syncView} from '../server/features/billing/PlanAccess';
 import {runAiReport} from '../server/features/billing/SubscriptionLifecycle';
 import {inventoryAccounting} from '../server/features/inventory/InventoryAccounting';
 import {settlementLedger} from '../server/features/pos/SettlementLedger';
@@ -80,7 +81,7 @@ router.get("/sync", authMiddleware, async (req, res) => {
     res.json({
       success: true,
       initialized: data !== null,
-      data: publicState(data, (req as any).session?.role,(req as any).session?.permissions,(req as any).session?.userId)
+      data: syncView(publicState(data, (req as any).session?.role,(req as any).session?.permissions,(req as any).session?.userId),(req as any).subscription.plan)
     });
   } catch (error: any) {
     console.error(`Sync GET error for tenant ${tenantId}:`, error);
@@ -92,6 +93,9 @@ router.get("/sync", authMiddleware, async (req, res) => {
 router.post("/sync", authMiddleware, requireRole("Owner", "Manager"), idempotencyMiddleware, async (req, res) => {
   const tenantId = (req as any).tenantId;
   try {
+    if (req.body.staffList!==undefined || req.body.customers!==undefined || req.body.deletions?.customers ||
+        (req.body.deletions?.staffList && ((req as any).session.role!=='Owner' || (req as any).subscription.plan!=='enterprise')))
+      return res.status(400).json({success:false,error:'EXPLICIT_COMMAND_REQUIRED'});
     if ((req as any).session.role === "Manager" && (req.body.staffList || req.body.settings)) {
       return res.status(403).json({ success: false, error: "FORBIDDEN" });
     }
@@ -103,7 +107,7 @@ router.post("/sync", authMiddleware, requireRole("Owner", "Manager"), idempotenc
     res.json({
       success: true,
       initialized: true,
-      data: publicState(data, (req as any).session?.role,(req as any).session?.permissions,(req as any).session?.userId)
+      data: syncView(publicState(data, (req as any).session?.role,(req as any).session?.permissions,(req as any).session?.userId),(req as any).subscription.plan)
     });
   } catch (error: any) {
     console.error(`Sync POST error for tenant ${tenantId}:`, error);

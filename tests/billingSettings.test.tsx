@@ -11,12 +11,12 @@ afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.unstubAl
 const reply=(body:any,ok=true)=>({ok,json:async()=>body});
 it('shows matching Owner-plus-staff limits and checks payment on backend before changing access',async()=>{
  network.mockResolvedValue(reply(data));await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
- expect(host.textContent).toContain('Owner + 25 staff');expect(host.textContent).toContain('₹1999 / 30 days');expect(host.textContent).toContain('read-only');
+ expect(host.textContent).toContain('Owner + 15 staff');expect(host.textContent).toContain('₹999 / 30 days');expect(host.textContent).toContain('locked');
  const check=Array.from(host.querySelectorAll('button')).find(b=>b.textContent==='Check Payment Status')!;
  network.mockResolvedValueOnce(reply({success:true,link:{status:'PAID'}})).mockResolvedValue(reply({...data,subscription:{...data.subscription,plan:'pro',inventoryFrozen:false}}));
  await act(async()=>check.click());
  expect(network).toHaveBeenCalledWith('/api/billing/check-payment-status',expect.objectContaining({method:'POST',credentials:'include',body:JSON.stringify({linkId:'invoice-1'})}));
- expect(host.textContent).not.toContain('Inventory is read-only');
+ expect(host.textContent).not.toContain('Inventory is locked');
 });
 it('shows fetch errors and never invents an active/free subscription on failure',async()=>{
  network.mockResolvedValue(reply({success:false,message:'Database temporarily unavailable'},false));await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
@@ -28,7 +28,7 @@ it('hides purchase buttons during Financial Review while retaining status reconc
 });
 it('places the no-proration Elite note beside the upgrade button',async()=>{
  network.mockResolvedValue(reply({...data,subscription:{...data.subscription,plan:'pro'}}));await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
- const eliteHeading=Array.from(host.querySelectorAll('h3')).find(h=>h.textContent==='Enterprise Elite')!;
+ const eliteHeading=Array.from(host.querySelectorAll('h3')).find(h=>h.textContent==='Business Elite')!;
  expect(eliteHeading.parentElement?.textContent).toMatch(/fresh 30.day cycle.*no proration/i);
 });
 it('shows the Owner expired KOT recovery controls and sends the audit reason',async()=>{
@@ -50,7 +50,7 @@ it('updates two open views only for their restaurant, and catches missed events 
  network.mockResolvedValue(grant(7));
  await act(async()=>{signal('restaurant')});
  expect(host.textContent?.match(/7 days remaining/g)).toHaveLength(2);
- expect(host.textContent).toContain('30-day order cycle');
+ expect(host.textContent).toContain('Unlimited orders');
  expect(host.textContent).toContain('7 Jan 2027');
  network.mockResolvedValue(grant(15));
  await act(async()=>{window.dispatchEvent(new Event('focus'))});

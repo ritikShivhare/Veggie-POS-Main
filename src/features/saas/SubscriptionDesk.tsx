@@ -221,7 +221,7 @@ export function SubscriptionDesk({ tenants, session, loading, refresh, error }: 
                     <td className="p-4">
                       {planName(s?.plan)}
                       <div className="text-xs text-slate-500">
-                        {t.usage?.monthlyOrders ?? '—'} cycle orders · {t.usage?.staffCount ?? '—'} staff
+                        {s && <>{rupees(PLAN_LIMITS[s.plan].price)} {s.plan==='free'?'forever':'/ 30 days'} · Unlimited orders · Owner + {t.usage?.staffCount ?? '—'} / {PLAN_LIMITS[s.plan].staffCount} staff</>}
                       </div>
                       {s?.scheduledPlan && (
                         <div className="text-xs text-teal-800">
@@ -491,7 +491,7 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
       setBusy(false);
     }
   }
-  const label = trial ? 'Professional Pro trial' : planName(plan);
+  const label = trial ? 'Growth Pro trial' : planName(plan);
   const summary = schedule
     ? 'Cancel scheduled ' +
       planName(schedule.plan) +
@@ -573,20 +573,20 @@ function Editor({ t, session, close, saved }: PanelProps & { saved: (action: str
                     <span className="flex-1">
                       <b>{info.label}</b>
                       <span className="block text-xs text-slate-600">
-                        {info.staffCount} staff ·{' '}
+                        Owner + {info.staffCount} staff ·{' '}
                         {info.monthlyOrders < 0
                           ? 'Unlimited orders (fair use)'
                           : info.monthlyOrders + ' orders per cycle'}
                       </span>
                     </span>
-                    <strong>{rupees(info.price)}</strong>
+                    <strong>{rupees(info.price)} {info.price ? '/ 30 days' : 'forever'}</strong>
                   </label>
                 );
               })}
               {sub.trialEndsAt && (
                 <label className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-blue-900">
                   <input type="radio" name="plan" checked={trial} onChange={() => selectPlan('pro', true)} />
-                  Extend free trial · 250 orders
+                  Extend Growth Pro trial · Unlimited orders
                 </label>
               )}
             </fieldset>

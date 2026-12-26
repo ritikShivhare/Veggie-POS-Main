@@ -20,6 +20,7 @@ beforeAll(async()=>{
 afterAll(async()=>{realtimeService.close();server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));});
 beforeEach(async()=>{
  const db:any=Database.getInstance();for(const id of [tenant,other]){db.tablesByTenant[id]={};db.objectsByTenant[id]={};}
+ await db.saveObject(tenant,'subscription_v1',{plan:'pro',status:'active',isReadOnly:false});
  await staffRepo.saveAll(tenant,[member('owner'),member('old-1','inactive'),member('old-2','inactive')]);
  token=(await sessionService.createSession(tenant,'owner','owner','Owner','127.0.0.1','Test',['staff','billing','settings'])).sessionId;
 });
@@ -71,7 +72,7 @@ describe('Active staff capacity and lifecycle',()=>{
   expect(response.status).toBe(401);expect(await sessionService.validateAndTouchSession(tenant,session.sessionId)).toBeNull();
  });
  it('updates three staff independently, revoking each target session while preserving Owner access',async()=>{
-  await Database.getInstance().saveObject(tenant,'subscription_v1',{plan:'pro',status:'active',isReadOnly:false});
+  await Database.getInstance().saveObject(tenant,'subscription_v1',{plan:'enterprise',status:'active',isReadOnly:false});
   for(const [id,pin] of [['edit-a','32581'],['edit-b','32582'],['edit-c','32583']]) {
    await staffRepo.add(tenant,{...member(id),pin});
    const target=await sessionService.createSession(tenant,id,id,'Cashier','127.0.0.1','Test',['billing']);
@@ -82,6 +83,7 @@ describe('Active staff capacity and lifecycle',()=>{
   }
  });
  it('rejects incomplete PINs, stale versions, and removing Owner permissions without changing records',async()=>{
+  await Database.getInstance().saveObject(tenant,'subscription_v1',{plan:'enterprise',status:'active',isReadOnly:false});
   await staffRepo.add(tenant,{...member('editable'),pin:'64281'});
   expect((await req('/staff/editable',{pin:'12',version:1},'PUT')).status).toBe(400);
   expect((await req('/staff/editable',{permissions:['inventory'],version:1},'PUT')).status).toBe(200);

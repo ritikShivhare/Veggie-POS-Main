@@ -1,3 +1,4 @@
+import {planFor} from '../../../shared/planCatalog';
 import {SubscriptionDesk} from "./SubscriptionDesk";
 import React, { useState, useEffect } from "react";
 import { RestaurantTenant, Order } from "../shared/types";
@@ -637,9 +638,9 @@ export default function SaasAdminDashboard({
             <div><dt className="text-slate-500">Status</dt><dd>{t.status || "Unknown"}</dd></div>
             <div><dt className="text-slate-500">Owner</dt><dd>{t.ownerName || "Not provided"}</dd></div>
             <div><dt className="text-slate-500">Region</dt><dd>{t.region || "Not provided"}</dd></div>
-            <div><dt className="text-slate-500">Plan</dt><dd>{t.plan || "Free"}</dd></div>
+            <div><dt className="text-slate-500">Plan</dt><dd>{planFor(t.plan).label}</dd></div>
             <div><dt className="text-slate-500">Monthly orders</dt><dd>{t.usage?.monthlyOrders ?? "Not available"}</dd></div>
-            <div><dt className="text-slate-500">Staff count</dt><dd>{t.usage?.staffCount ?? "Not available"}</dd></div>
+            <div><dt className="text-slate-500">Staff count</dt><dd>{t.usage?.staffCount ?? "—"} / {planFor(t.plan).staffCount}</dd></div>
             <div><dt className="text-slate-500">Trial ends</dt><dd>{(t as any).subscription?.trialEndsAt || "Not available"}</dd></div>
           </dl>
           <p className="text-xs text-slate-500">Read-only details from registered tenant data. No PINs or payment credentials are displayed.</p>
@@ -925,7 +926,7 @@ export default function SaasAdminDashboard({
                           <div className="flex items-center gap-1.5">
                             <span className={`w-2 h-2 rounded-full ${isSuspended ? "bg-red-500" : "bg-emerald-500"}`} />
                             <span className="font-bold capitalize text-slate-700">
-                              {(t as any).subscription?.trialEndsAt ? "Trial" : t.plan || "free"} Plan
+                              {(t as any).subscription?.trialEndsAt ? "Trial" : planFor(t.plan).label} Plan
                             </span>
                           </div>
                           <p className="text-[9px] text-slate-400 font-mono">
@@ -939,7 +940,7 @@ export default function SaasAdminDashboard({
                       {/* Usage Stats */}
                       <td className="p-4">
                         <div className="text-[11px] text-slate-600 space-y-0.5">
-                          <div>Staff (Owner extra): <span className="font-mono font-bold text-slate-800">{t.usage?.staffCount ?? 1}</span></div>
+                          <div>Staff (Owner extra): <span className="font-mono font-bold text-slate-800">{t.usage?.staffCount ?? "—"} / {planFor(t.plan).staffCount}</span></div>
                           <div>Cycle Orders: <span className="font-mono font-bold text-slate-800">{t.usage?.monthlyOrders ?? 0}</span></div>
                         </div>
                       </td>

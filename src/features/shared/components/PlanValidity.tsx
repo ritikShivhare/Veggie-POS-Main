@@ -73,18 +73,6 @@ export function PlanValidity({
         </dl>
         <p className="mt-3 text-xs">Last synced {format(now)} IST</p>
       </div>
-      <h3 className="font-semibold">
-        {trial ? 'Trial order allowance' : '30-day order cycle'}
-      </h3>
-      <p>
-        {format(Date.parse(sub.cycleStart))} –{' '}
-        {format(Date.parse(sub.cycleEnd))} IST
-      </p>
-      {!trial && (
-        <p className="text-xs">
-          This period tracks order usage only. It does not extend plan validity.
-        </p>
-      )}
     </>
   );
 }

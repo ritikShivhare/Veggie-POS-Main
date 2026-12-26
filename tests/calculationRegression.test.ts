@@ -55,7 +55,7 @@ describe.each(['memory','postgres'])('Financial regression on %s',mode=>{
  afterAll(async()=>{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));spy?.mockRestore();await pg?.close();});
  beforeEach(async()=>{
   tenant='calc-'+crypto.randomUUID();await ctx.saveGlobalTenantsList([...(await ctx.getGlobalTenantsList()),{id:tenant,tenantId:tenant,name:'Synthetic',status:'active'}]);
-  await db.saveObject(tenant,'subscription_v1',{plan:'pro',status:'active',inventoryFrozen:false,isReadOnly:false});
+  await db.saveObject(tenant,'subscription_v1',{plan:'enterprise',status:'active',inventoryFrozen:false,isReadOnly:false});
   await ctx.settingsRepo.save(tenant,{gstPercentage:5,autoDeductStock:true,blockOrdersIfInsufficient:true,standardDiscountPercentage:15,maxDiscountPercentage:100} as any);
   await ctx.staffRepo.saveAll(tenant,[{...actor,id:'owner',name:actor.staffName,pin,status:'active'}] as any);
   token=(await ctx.sessionService.createSession(tenant,'owner',actor.staffName,'Owner','127.0.0.1','test',actor.permissions)).sessionId;

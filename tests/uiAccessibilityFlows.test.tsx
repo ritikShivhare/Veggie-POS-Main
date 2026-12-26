@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import {PlanContext} from '../src/features/shared/context/PlanContext';
+import {PLAN_LIMITS} from '../shared/planCatalog';
 import React,{act} from 'react';
 import {createRoot,Root} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
@@ -17,7 +19,7 @@ beforeEach(()=>{
 });
 afterEach(async()=>{await act(async()=>{root.unmount();toast.clearAll();});host.remove();vi.unstubAllGlobals();});
 function sidebar(open:boolean,close=vi.fn()){
- return <Sidebar activeTab="dashboard" setActiveTab={vi.fn()} currentStaff={{id:'owner',name:'Test Owner',role:'Owner',pin:'',permissions:['billing','inventory','settings','reports']}} activeShift={null} onLogout={vi.fn()} onShiftAction={vi.fn()} isOpenMobile={open} onCloseMobile={close} activeTenant={{id:'tenant',tenantId:'tenant',name:'Test store',created:'2026-11-01',status:'active'}}/>;
+ return <PlanContext.Provider value={PLAN_LIMITS.enterprise}><Sidebar activeTab="dashboard" setActiveTab={vi.fn()} currentStaff={{id:'owner',name:'Test Owner',role:'Owner',pin:'',permissions:['billing','inventory','settings','reports']}} activeShift={null} onLogout={vi.fn()} onShiftAction={vi.fn()} isOpenMobile={open} onCloseMobile={close} activeTenant={{id:'tenant',tenantId:'tenant',name:'Test store',created:'2026-11-01',status:'active'}}/></PlanContext.Provider>;
 }
 it('removes the closed mobile menu from keyboard/accessibility navigation',async()=>{
  await act(async()=>root.render(sidebar(false)));

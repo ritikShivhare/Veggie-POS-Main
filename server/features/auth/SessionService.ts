@@ -1,3 +1,4 @@
+import {hasSeat,loginPermissions} from '../billing/PlanAccess';
 import {getSubscription} from '../billing/SubscriptionLifecycle';
 import { isActiveStaff } from "../../../src/features/shared/staffStatus";
 import crypto from "crypto";
@@ -285,9 +286,11 @@ export class SessionService {
     if (session.role !== "SaaS Owner") {
       const subscription = await getSubscription(tenantId);
       onSubscription?.(subscription);
-      const staff=await new StaffRepository().getById(tenantId,session.userId);
+      const roster=await new StaffRepository().getAll(tenantId) || [];
+      const staff=roster.find(s=>s.id===session.userId);
+      if(staff && !hasSeat(staff,roster,subscription.plan)) return null;
       if (!staff || !isActiveStaff(staff) || staff.role !== session.role || session.authVersion !== (staff.version || 1)) return null;
-      session.permissions = staff.permissions || [];
+      session.permissions = loginPermissions(staff,subscription.plan);
     }
 
     const now = new Date();

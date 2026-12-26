@@ -11,7 +11,7 @@ it("quotes the app's current 30-day plans without an onboarding guarantee", asyn
   );
   for (const plan of Object.values(PLAN_LIMITS)) {
     expect(result.reply).toContain(plan.label);
-    expect(result.reply).toContain(`₹${plan.price}/30 days`);
+    expect(result.reply).toContain(plan.price ? `₹${plan.price}/30 days` : '₹0 Forever');
   }
   expect(result.reply).not.toMatch(/billed annually|48.hour|rapid go.live/i);
 });

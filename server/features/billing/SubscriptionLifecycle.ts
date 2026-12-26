@@ -9,8 +9,8 @@ const db=()=>Database.getInstance();
 const iso=(n:number)=>new Date(n).toISOString();
 export const entitlementError=(code:string,message:string)=>Object.assign(new Error(message),{status:403,code});
 export function getPlanLimits(sub:TenantSubscription) {
-  return sub.trialEndsAt && Date.parse(sub.trialEndsAt)>Date.now()
-    ? {...PLAN_LIMITS.pro,monthlyOrders:250,aiReportsPerDay:5} : {...(PLAN_LIMITS[sub.plan] || PLAN_LIMITS.free),aiReportsPerDay:sub.plan==='free'?0:5};
+  const plan = PLAN_LIMITS[sub.plan] || PLAN_LIMITS.free;
+  return {...plan, aiReportsPerDay:plan.features.aiCopilot ? 5 : 0};
 }
 export async function saveSubscription(tenantId:string,sub:TenantSubscription):Promise<void> {
   await db().saveObject(tenantId,'subscription_v1',sub);
@@ -25,12 +25,12 @@ export async function freezeToFree(tenantId:string,sub:TenantSubscription,deadli
     frozenKots[o.id]={total:o.total,items:o.items,settleUntil:iso(deadline+12*3600000)};
   }
   const staff=await db().getSlice<any>(tenantId,'staff') || [];
-  const excess=staff.filter(s=>s.role!=='Owner' && isActiveStaff(s)).length>3;
+  const excess=staff.filter(s=>s.role!=='Owner' && isActiveStaff(s)).length>PLAN_LIMITS.free.staffCount;
   if(excess) {
     // Stable priority: keep Cashiers, then Managers, then the earliest remaining active staff.
     const priority=(role:string)=>role==='Cashier'?0:role==='Manager'?1:2;
     const retained=new Set(staff.map((s,index)=>({s,index})).filter(({s})=>s.role!=='Owner' && isActiveStaff(s))
-      .sort((a,b)=>priority(a.s.role)-priority(b.s.role) || a.index-b.index).slice(0,3).map(({s})=>s.id));
+      .sort((a,b)=>priority(a.s.role)-priority(b.s.role) || a.index-b.index).slice(0,PLAN_LIMITS.free.staffCount).map(({s})=>s.id));
     await db().saveSlice(tenantId,'staff',staff.map(s=>s.role!=='Owner' && isActiveStaff(s) && !retained.has(s.id)?{...s,status:'inactive',version:(s.version || 1)+1}:s));
   }
   if(!sub.inventoryFrozen) await db().saveObject(tenantId,'frozen_inventory_snapshot',{
@@ -83,11 +83,8 @@ export async function subscriptionUsage(tenantId:string,sub:TenantSubscription) 
  openKots:(orders || []).filter(o=>!['Completed','Cancelled'].includes(o.status) && !o.paidAt && !(sub.frozenKots?.[o.id] && Date.now()>=Date.parse(sub.frozenKots[o.id].settleUntil))).length};
 }
 export async function assertOrderCreation(tenantId:string,raw:any) {
- const sub=await getSubscription(tenantId),limits=getPlanLimits(sub),usage=await subscriptionUsage(tenantId,sub);
+ const sub=await getSubscription(tenantId);
  if(sub.isReadOnly) throw entitlementError('READ_ONLY_MODE','This subscription is read-only.');
- if(limits.monthlyOrders>=0 && usage.monthlyOrders>=limits.monthlyOrders) throw entitlementError('PLAN_LIMIT_EXCEEDED','Order allowance reached for this subscription cycle.');
- const paid=raw.paymentMethod && (!raw.status || raw.status==='Completed');
- if(sub.plan==='free' && !paid && usage.openKots>=5) throw entitlementError('OPEN_KOT_LIMIT','Free Starter allows 5 open KOTs. Settle an existing bill first.');
 }
 export async function assertSettlement(tenantId:string,orderId:string) {
  const sub=await getSubscription(tenantId),frozen=sub.frozenKots?.[orderId];
@@ -111,7 +108,8 @@ export async function assertKotMutable(tenantId:string,orderId:string) {
  if((await getSubscription(tenantId)).frozenKots?.[orderId]) throw entitlementError('FROZEN_KOT','Trial KOT items and totals are frozen. Only settlement is available during its 12-hour window.');
 }
 export async function assertInventoryWritable(tenantId:string) {
- if((await getSubscription(tenantId)).inventoryFrozen) throw entitlementError('INVENTORY_FROZEN','Inventory is read-only on Free Starter. Upgrade to enable inventory changes and automatic stock deduction.');
+ const sub=await getSubscription(tenantId);
+ if(sub.plan==='free' || sub.inventoryFrozen) throw entitlementError('INVENTORY_FROZEN','Inventory is read-only on Free Starter. Upgrade to enable inventory changes and automatic stock deduction.');
 }
 export async function activatePaidPlan(tenantId:string,plan:'pro'|'enterprise',paidAt:string,paymentId:string) {
  await db().runTransaction(tenantId,async()=>{
@@ -136,7 +134,7 @@ export async function flagFinancialReview(tenantId:string,paymentId:string,reaso
  });
 }
 export async function selectFreeStaff(tenantId:string,ids:string[]) {
- if(!Array.isArray(ids) || ids.length>3 || new Set(ids).size!==ids.length) throw Object.assign(new Error('Select up to 3 staff.'),{status:400});
+ if(!Array.isArray(ids) || ids.length>PLAN_LIMITS.free.staffCount || new Set(ids).size!==ids.length) throw Object.assign(new Error('Select one staff login.'),{status:400});
  await db().runTransaction(tenantId,async()=>{
   const sub=await getSubscription(tenantId);if(sub.plan!=='free') throw Object.assign(new Error('Staff selection is only needed on Free Starter.'),{status:400});
   const staff=await db().getSlice<any>(tenantId,'staff') || [];
@@ -181,7 +179,7 @@ export async function runAiReport<T extends {isSimulated?:boolean}>(tenantId:str
  const id=crypto.randomUUID(), day=new Date(Date.now()+19800000).toISOString().slice(0,10);
  await db().runTransaction(tenantId,async()=>{
   const sub=await getSubscription(tenantId),cap=getPlanLimits(sub).aiReportsPerDay;
-  if(!cap) throw entitlementError('AI_PLAN_REQUIRED','Upgrade or start an eligible trial to generate AI reports.');
+  if(!cap) throw entitlementError('AI_PLAN_REQUIRED','Business Elite is required for AI reports.');
   const previous=await db().getObject<any>(tenantId,'ai_report_usage');
   const usage=previous?.day===day?previous:{day,count:0,pending:{}};
   usage.pending ||= {}; for(const key of Object.keys(usage.pending)) if(Date.now()-usage.pending[key]>120000) delete usage.pending[key];

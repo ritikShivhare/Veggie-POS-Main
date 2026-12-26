@@ -41,12 +41,12 @@ it.each(auditCases)("answers the audited question in its requested language: %s"
 it.each(["en", "hi", "hinglish"] as const)("preserves all prices, allowances, Owner-extra and single-outlet rules in %s", language => {
   const { text } = getWebsiteHelpReply({ message: "pricing", language });
   for (const plan of Object.values(PLAN_LIMITS)) {
-    expect(text).toContain(`₹${plan.price}/30`);
+    expect(text).toContain(plan.price ? `₹${plan.price}/30` : '₹0 Forever');
     expect(text).toContain(String(plan.staffCount));
     if (plan.monthlyOrders >= 0) expect(text).toContain(String(plan.monthlyOrders));
   }
   expect(text).toMatch(/Owner/);
-  expect(text).toMatch(/one outlet|एक outlet|ek outlet/);
+  expect(text).toMatch(/one outlet|एक आउटलेट|ek outlet/);
   expect(text).toMatch(/fair use|उचित उपयोग/);
   expect(text).not.toMatch(/per month|\/month|billed annually/);
 });
@@ -74,8 +74,8 @@ it("does not promise delivery integrations or automatic printer connections", ()
 
 it("preserves trial and refund conditions instead of inventing an entitlement", () => {
   const trial = getWebsiteHelpReply({ message: "trial" }).text;
-  expect(trial).toMatch(/Eligible.*one-time 14-day/);
-  for (const fact of ["10 active staff", "250 orders", "5 successful AI reports"]) expect(trial).toContain(fact);
+  expect(trial).toMatch(/Eligible.*once for 14 days/);
+  for (const fact of ["3 staff logins", "unlimited orders", "Growth Pro"]) expect(trial).toContain(fact);
   const refund = getWebsiteHelpReply({ message: "refund" }).text;
   expect(refund).toContain("3 calendar days");
   expect(refund).toContain("initial paid activation");

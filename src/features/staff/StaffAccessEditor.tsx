@@ -1,3 +1,4 @@
+import {usePlan} from '../shared/context/PlanContext';
 import React,{useEffect,useRef,useState} from 'react';
 import {offlineRepository} from "../shared/services/offline";
 import {StaffMember} from '../shared/types';
@@ -9,6 +10,7 @@ const visiblePermissions=['billing','inventory','reports'] as const;
 function StaffAccessRow({tenantId,staff,currentStaffId,onSaved,onDeleted,onOwnChange}:Omit<Props,'staffList'> & {staff:StaffMember}) {
   const mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  const elite=usePlan().features.staffManagement;
   const [pin,setPin]=useState(''),[permissions,setPermissions]=useState(staff.permissions.filter(permission=>permission!=='settings')),[version,setVersion]=useState(staff.version || 1);
   const [dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[conflict,setConflict]=useState(false);
   useEffect(()=>{if(!dirty){setPermissions(staff.permissions.filter(permission=>permission!=='settings'));setVersion(staff.version || 1);}},[staff.version,staff.permissions,dirty]);
@@ -27,7 +29,7 @@ function StaffAccessRow({tenantId,staff,currentStaffId,onSaved,onDeleted,onOwnCh
     if(pin && !/^\d{4,6}$/.test(pin)){setError('Enter a complete 4–6 digit PIN, or leave PIN empty to keep it unchanged.');return;}
     setBusy(true);
     try {
-      const response=await ApiClient.authenticatedFetch(`/api/staff/${encodeURIComponent(staff.id)}`,{method:'PUT',headers:{'Content-Type':'application/json','x-tenant-id':tenantId},body:JSON.stringify({version,...(pin?{pin}:{}),...(staff.role!=='Owner'?{permissions:permissions.filter(permission=>permission!=='settings')}:{})})});
+      const response=await ApiClient.authenticatedFetch(`/api/staff/${encodeURIComponent(staff.id)}`,{method:'PUT',headers:{'Content-Type':'application/json','x-tenant-id':tenantId},body:JSON.stringify({version,...(pin?{pin}:{}),...(elite && staff.role!=='Owner'?{permissions:permissions.filter(permission=>permission!=='settings')}:{})})});
       const result=await response.json();
       if(response.status===409){setConflict(true);throw new Error('This staff record changed elsewhere. Load the latest record and review before saving again.');}
       if(!response.ok || !result.success || !result.data) throw new Error(result.message || result.error || 'Staff changes were not saved.');
@@ -52,9 +54,9 @@ function StaffAccessRow({tenantId,staff,currentStaffId,onSaved,onDeleted,onOwnCh
     <label className="block text-sm font-semibold text-slate-700">New PIN for {staff.name}
       <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin} disabled={busy} placeholder="Leave blank to keep PIN" onChange={e=>{setPin(e.target.value.replace(/\D/g,'').slice(0,6));setDirty(true);setMessage('');}} className="mt-2 block w-full sm:max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"/>
     </label>
-    <div className="flex flex-wrap gap-2">{visiblePermissions.map(permission=><label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium capitalize" key={permission}>
+    {elite && <><div className="flex flex-wrap gap-2">{visiblePermissions.map(permission=><label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium capitalize" key={permission}>
       <input className="h-4 w-4 accent-blue-600" type="checkbox" checked={permissions.includes(permission)} disabled={busy || staff.role==='Owner'} onChange={e=>{setPermissions(p=>e.target.checked?[...p,permission]:p.filter(v=>v!==permission));setDirty(true);setMessage('');}}/> {permission}
-    </label>)}</div>
+    </label>)}</div></>}
     {staff.role==='Owner' && <p className="text-xs">Owner access is protected. Saving your own new PIN requires signing in again.</p>}
     <button type="button" disabled={!dirty || busy || conflict} onClick={save} className="w-full sm:w-auto rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 disabled:opacity-50 transition-colors">{busy?'Saving…':`Save changes for ${staff.name}`}</button>
     {conflict && <button type="button" disabled={busy} onClick={refresh} className="border border-slate-300 bg-white rounded-lg px-3 py-2.5 font-semibold">Load latest record</button>}

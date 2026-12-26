@@ -197,7 +197,7 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
               <section className="space-y-2">
                 <h3 className="text-base font-bold text-slate-900 tracking-tight">1. Your 30-day subscription</h3>
                 <p>
-                  Each paid plan covers one outlet for 30 days. Paid access starts after your payment is confirmed. In Billing, you can check your plan, order limit, plan dates and expiry.
+                  Each paid plan covers one outlet for 30 days. Paid access starts after your payment is confirmed. In Billing, you can check your plan, staff limit, plan dates and expiry.
                 </p>
               </section>
 

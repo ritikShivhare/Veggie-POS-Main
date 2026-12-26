@@ -24,6 +24,7 @@ export interface AppContextType {
   handleConnectStoreCode: (codeOrName: string, qrToken?: string) => Promise<{ success: boolean; tenant?: RestaurantTenant; error?: string }>;
   handleClearSavedStore: () => void;
 
+  syncedPlan?: string;
   // Sync state & data lists
   menuItems: MenuItem[];
   setMenuItems: React.Dispatch<React.SetStateAction<MenuItem[]>>;

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import {PlanContext} from '../src/features/shared/context/PlanContext';
+import {PLAN_LIMITS} from '../shared/planCatalog';
 import React,{act} from 'react';
 import {createRoot,Root} from 'react-dom/client';
 import {beforeEach,afterEach,expect,it,vi} from 'vitest';
@@ -44,13 +46,13 @@ it('shows only an unserved batch in KDS and sends a batch command without touchi
  expect(mocks.fetch.mock.calls[0][0]).toBe('/api/orders/bill/kot/kot-2/status');expect(JSON.parse(mocks.fetch.mock.calls[0][1].body)).toEqual({status:'Preparing',version:1});expect(legacy).not.toHaveBeenCalled();
 });
 it('calculates the final amount at checkout and requests approval only where needed',async()=>{
- await act(async()=>root.render(<RunningSettlement order={order} settings={settings} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={vi.fn()}/>));
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.pro}><RunningSettlement order={order} settings={settings} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={vi.fn()}/></PlanContext.Provider>));
  await click('%');await click('5%');expect(host.querySelector('#settlement-manager-pin')).toBeNull();expect(host.querySelector('[data-testid=settlement-final]')?.textContent).toBe('₹199.50');
  await click('Custom');await change('#settlement-custom-discount','10');expect(host.querySelector('#settlement-manager-pin')).not.toBeNull();expect(host.querySelector('[data-testid=settlement-final]')?.textContent).toBe('₹189.00');
 });
 it('does not open a paid receipt on a failed settlement and clears the in-memory approval PIN',async()=>{
  mocks.fetch.mockResolvedValue({ok:false,json:async()=>({success:false,message:'Manager PIN not accepted'})});const paid=vi.fn();
- await act(async()=>root.render(<RunningSettlement order={order} settings={settings} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={paid}/>));
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.pro}><RunningSettlement order={order} settings={settings} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={paid}/></PlanContext.Provider>));
  await click('%');await click('10%');await change('#settlement-reason','Courtesy');await change('#settlement-manager-pin','123456');await change('#settlement-cash','500');
  await act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
  expect(paid).not.toHaveBeenCalled();expect(mocks.put).not.toHaveBeenCalled();expect(host.textContent).toContain('Manager PIN not accepted');expect((host.querySelector('#settlement-manager-pin') as HTMLInputElement).value).toBe('');
@@ -58,14 +60,14 @@ it('does not open a paid receipt on a failed settlement and clears the in-memory
 it('shows the reference-style cash checkout, subtracting exact rupees before GST and opening only a confirmed receipt',async()=>{
  const bill={...order,subtotal:120,tax:6,total:126,items:[{...item,quantity:1,menuItem:{...item.menuItem,price:120,name:'Paneer paratha'}}]};
  const paid=vi.fn();mocks.fetch.mockResolvedValue({ok:true,json:async()=>({success:true,order:{...bill,total:105,tax:5,discount:20,paidAt:new Date().toISOString(),status:'Completed'}})});
- await act(async()=>root.render(<RunningSettlement order={bill} settings={settings} customers={[]} tenantId="test" tenantName="Royal House" onClose={vi.fn()} onPaid={paid}/>));
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.pro}><RunningSettlement order={bill} settings={settings} customers={[]} tenantId="test" tenantName="Royal House" onClose={vi.fn()} onPaid={paid}/></PlanContext.Provider>));
  expect(host.textContent).toContain('Royal House');await click('₹20');await change('#settlement-reason','Courtesy');await change('#settlement-manager-pin','123456');await change('#settlement-cash','200');
  expect(host.querySelector('[data-testid=settlement-final]')?.textContent).toBe('₹105.00');expect(host.querySelector('[data-testid=settlement-change]')?.textContent).toContain('₹95.00');
  await act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
  const request=JSON.parse(mocks.fetch.mock.calls[0][1].body);expect(request).toMatchObject({discountType:'amount',discountValue:20,amount:105,cashReceived:200,paymentMethod:'Cash',customDiscount:false});expect(request.discountPercent).toBeUndefined();expect(paid).toHaveBeenCalledOnce();
 });
 it('preserves preset limits, requires custom approval, and clears the discount when changing ₹/% modes',async()=>{
- await act(async()=>root.render(<RunningSettlement order={order} settings={settings} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={vi.fn()}/>));
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.pro}><RunningSettlement order={order} settings={settings} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={vi.fn()}/></PlanContext.Provider>));
  await click('₹10');expect(host.querySelector('#settlement-manager-pin')).toBeNull();
  await click('Custom');await change('#settlement-custom-discount','0.01');expect(host.querySelector('#settlement-manager-pin')).not.toBeNull();
  await change('#settlement-manager-pin','123456');await click('%');expect(host.querySelector('#settlement-manager-pin')).toBeNull();expect(host.querySelector('[data-testid=settlement-final]')?.textContent).toBe('₹210.00');
@@ -73,13 +75,13 @@ it('preserves preset limits, requires custom approval, and clears the discount w
 });
 it('updates UPI QR to the discounted GST-inclusive final amount and sends no stale cash tender',async()=>{
  mocks.fetch.mockResolvedValue({ok:true,json:async()=>({success:true,order:{...order,total:199.5,paidAt:new Date().toISOString()}})});
- await act(async()=>root.render(<RunningSettlement order={order} settings={{...settings,upiVpa:'qa@bank'}} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={vi.fn()}/>));
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.pro}><RunningSettlement order={order} settings={{...settings,upiVpa:'qa@bank'}} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={vi.fn()}/></PlanContext.Provider>));
  await change('#settlement-cash','500');await click('₹10');await click('UPI');expect(host.querySelector('#settlement-cash')).toBeNull();expect(mocks.qr.mock.calls.at(-1)?.[0]).toContain('am=199.50');
  await act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
  expect(JSON.parse(mocks.fetch.mock.calls[0][1].body)).toMatchObject({discountType:'amount',discountValue:10,amount:199.5,paymentMethod:'UPI'});expect(JSON.parse(mocks.fetch.mock.calls[0][1].body).cashReceived).toBeUndefined();
 });
 it('rejects fractional-paisa rupee discounts and cash tenders without submitting a payment',async()=>{
- await act(async()=>root.render(<RunningSettlement order={order} settings={settings} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={vi.fn()}/>));
+ await act(async()=>root.render(<PlanContext.Provider value={PLAN_LIMITS.pro}><RunningSettlement order={order} settings={settings} customers={[]} tenantId="test" onClose={vi.fn()} onPaid={vi.fn()}/></PlanContext.Provider>));
  await click('Custom');await change('#settlement-custom-discount','0.335');expect((host.querySelector('#running-confirm-payment') as HTMLButtonElement).disabled).toBe(true);
  await click('₹0');await change('#settlement-cash','300.001');await act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));expect(mocks.fetch).not.toHaveBeenCalled();expect(host.textContent).toContain('two decimal places');
 });
