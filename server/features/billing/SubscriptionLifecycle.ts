@@ -26,12 +26,13 @@ export async function freezeToFree(tenantId:string,sub:TenantSubscription,deadli
     frozenKots[o.id]={total:o.total,items:o.items,settleUntil:iso(deadline+12*3600000)};
   }
   const staff=await db().getSlice<any>(tenantId,'staff') || [];
-  const excess=staff.filter(s=>s.role!=='Owner' && isActiveStaff(s)).length>(await published()).plans.free.staffCount;
+  const staffLimit = (await published()).plans.free.staffCount;
+  const excess=staff.filter(s=>s.role!=='Owner' && isActiveStaff(s)).length>staffLimit;
   if(excess) {
     // Stable priority: keep Cashiers, then Managers, then the earliest remaining active staff.
     const priority=(role:string)=>role==='Cashier'?0:role==='Manager'?1:2;
     const retained=new Set(staff.map((s,index)=>({s,index})).filter(({s})=>s.role!=='Owner' && isActiveStaff(s))
-      .sort((a,b)=>priority(a.s.role)-priority(b.s.role) || a.index-b.index).slice(0,(await published()).plans.free.staffCount).map(({s})=>s.id));
+      .sort((a,b)=>priority(a.s.role)-priority(b.s.role) || a.index-b.index).slice(0,staffLimit).map(({s})=>s.id));
     await db().saveSlice(tenantId,'staff',staff.map(s=>s.role!=='Owner' && isActiveStaff(s) && !retained.has(s.id)?{...s,status:'inactive',version:(s.version || 1)+1}:s));
   }
   if(!sub.inventoryFrozen) await db().saveObject(tenantId,'frozen_inventory_snapshot',{

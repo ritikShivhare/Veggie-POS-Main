@@ -5,7 +5,8 @@ import {beforeEach,afterEach,it,expect,vi} from 'vitest';
 vi.mock('../src/features/shared/services/api',()=>({ApiClient:{getSessionId:()=> 'backend-session',generateIdempotencyKey:()=> 'checkout-ui-test'}}));
 import {BillingSettings} from '../src/features/shared/components/BillingSettings';
 let host:HTMLDivElement,root:Root;const network=vi.fn();
-const data={success:true,subscription:{plan:'free',cycleStart:'2026-01-01',cycleEnd:'2026-01-31',inventoryFrozen:true,trialUsed:true},usage:{staffCount:0,monthlyOrders:1,openKots:1},limits:{staffCount:3,monthlyOrders:30},links:[{id:'invoice-1',plan:'pro',amount:999,status:'ACTIVE',expiresAt:'2026-12-01'}]};
+import {PLAN_LIMITS} from '../shared/planCatalog';
+const data={success:true,subscription:{plan:'free',cycleStart:'2026-01-01',cycleEnd:'2026-01-31',inventoryFrozen:true,trialUsed:true},usage:{staffCount:0,monthlyOrders:1,openKots:1},limits:PLAN_LIMITS.free,links:[{id:'invoice-1',plan:'pro',amount:PLAN_LIMITS.pro.price,status:'ACTIVE',expiresAt:'2026-12-01'}]};
 beforeEach(()=>{(globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;network.mockReset();vi.stubGlobal('fetch',network);host=document.createElement('div');document.body.append(host);root=createRoot(host);});
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.unstubAllGlobals();});
 const reply=(body:any,ok=true)=>({ok,json:async()=>body});
@@ -66,4 +67,32 @@ it('rechecks after 30 seconds and ignores stale paid dates on Free',async()=>{
   await act(async()=>{vi.advanceTimersByTime(30000)});
   expect(network).toHaveBeenCalledTimes(2);
  }finally{vi.useRealTimers()}
+});
+
+it('limits Free staff selection while letting the owner switch the active login',async()=>{
+ const staffOptions = [
+  {id:'cashier',name:'Cashier',status:'active'},
+  {id:'manager',name:'Manager',status:'inactive'},
+ ];
+ network.mockResolvedValue(reply({...data,staffOptions}));
+ await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
+ const [cashier,manager]=host.querySelectorAll<HTMLInputElement>('fieldset input[type="checkbox"]');
+ expect(cashier.checked).toBe(true);
+ expect(manager.disabled).toBe(true);
+ await act(async()=>cashier.click());
+ expect(manager.disabled).toBe(false);
+ await act(async()=>manager.click());
+ expect(cashier.disabled).toBe(true);
+ await act(async()=>host.querySelector<HTMLButtonElement>('fieldset button')!.click());
+ expect(network).toHaveBeenCalledWith('/api/billing/select-staff',expect.objectContaining({body:JSON.stringify({staffIds:['manager']})}));
+});
+
+it('requires an over-limit legacy selection to fit the current staff allowance before saving',async()=>{
+ const staffOptions = ['cashier','manager'].map(id=>({id,name:id,status:'active'}));
+ network.mockResolvedValue(reply({...data,staffOptions}));
+ await act(async()=>root.render(<BillingSettings tenantId="restaurant"/>));
+ const save=host.querySelector<HTMLButtonElement>('fieldset button')!;
+ expect(save.disabled).toBe(true);
+ await act(async()=>host.querySelector<HTMLInputElement>('fieldset input')!.click());
+ expect(save.disabled).toBe(false);
 });
