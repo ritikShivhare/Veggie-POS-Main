@@ -1,3 +1,5 @@
+import { LANDINGS } from "../../../shared/marketing-landings";
+import LandingPage, { LandingLinks } from "./pages/LandingPage";
 import { publicHref } from "../../../shared/marketing-seo";
 import {updateDocumentSeo} from "./seo";
 import React, { useState, useEffect } from "react";
@@ -57,6 +59,8 @@ export default function MarketingApp({
   };
 
   const renderActivePage = () => {
+    const landing = LANDINGS.find(page => page.path === currentRoute);
+    if (landing) return <LandingPage page={landing} go={handleNavigate} />;
     const guide = MARKETING_GUIDES.find(item => item.path === currentRoute);
     if (guide) return <GuidePage guide={guide} onNavigate={handleNavigate} />;
     switch (currentRoute) {
@@ -94,6 +98,7 @@ export default function MarketingApp({
       {/* Main Content Render */}
       <main className="flex-1">
         {renderActivePage()}
+        {currentRoute !== "/contact" && <LandingLinks route={currentRoute} go={handleNavigate} />}
       </main>
 
       {/* Footer */}

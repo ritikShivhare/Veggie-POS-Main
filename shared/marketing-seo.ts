@@ -1,3 +1,5 @@
+import { LANDINGS } from "./marketing-landings";
+import { PLAN_LIMITS } from "./planCatalog";
 import { MARKETING_GUIDES } from "./marketing-guides";
 
 /** Public search metadata. Never derive canonical hosts from request headers or credentials. */
@@ -87,6 +89,7 @@ export const PUBLIC_PAGES = [
     description:
       "Review the Aatmyam Pos refund and cancellation policy for subscriptions and associated services.",
   },
+  ...LANDINGS.map(({ path, label, title, description }) => ({ path, label, title, description })),
   ...MARKETING_GUIDES.map(guide => ({
     path: guide.path,
     label: guide.title,
@@ -177,6 +180,8 @@ export function renderSeoHead(
         robots: "noindex, follow",
       }
     : resolved;
+  const landing = seo.indexable && LANDINGS.find(page => page.path === seo.path);
+  const plan = landing && PLAN_LIMITS[landing.plan];
   const image = SITE_ORIGIN + "/aatmyam-logo.webp";
   const graph: Record<string, unknown>[] = [
     {
@@ -198,6 +203,23 @@ export function renderSeoHead(
       "@id": SITE_ORIGIN + "/#software",
       name: "Aatmyam Pos",
       url: SITE_ORIGIN + "/",
+      ...(plan && {
+        offers: {
+          "@type": "Offer",
+          name: plan.label,
+          url: SITE_ORIGIN + "/pricing/",
+          price: plan.price,
+          priceCurrency: plan.currency,
+          ...(plan.price > 0 && {
+            priceSpecification: {
+              "@type": "UnitPriceSpecification",
+              price: plan.price,
+              priceCurrency: plan.currency,
+              billingDuration: "P30D",
+            },
+          }),
+        },
+      }),
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web browser",
       description:
@@ -214,6 +236,16 @@ export function renderSeoHead(
       about: { "@id": SITE_ORIGIN + "/#software" },
     },
   ];
+  if (landing) {
+    graph.push({
+      "@type": "BreadcrumbList",
+      "@id": seo.canonical + "#breadcrumbs",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: SITE_ORIGIN + "/" },
+        { "@type": "ListItem", position: 2, name: landing.label, item: seo.canonical },
+      ],
+    });
+  }
   const guide = MARKETING_GUIDES.find(item => item.path === seo.path);
   if (guide && seo.indexable) {
     graph.push({

@@ -1,8 +1,9 @@
+import { LANDINGS } from "../../../shared/marketing-landings";
 import { GUIDE_PATHS } from "../../../shared/marketing-guides";
 
 export const MARKETING_ROUTES = [
   "/", "/product", "/solutions", "/solutions/cafes", "/roi", "/pricing",
-  "/about", "/resources", "/contact", ...GUIDE_PATHS,
+  "/about", "/resources", "/contact", ...GUIDE_PATHS, ...LANDINGS.map(page => page.path),
 ] as const;
 export type MarketingRoute = typeof MARKETING_ROUTES[number];
 export function isMarketingRoute(path: string): path is MarketingRoute {
