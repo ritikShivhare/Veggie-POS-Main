@@ -22,12 +22,13 @@ export async function freezeToFree(tenantId:string,sub:TenantSubscription,deadli
     frozenKots[o.id]={total:o.total,items:o.items,settleUntil:iso(deadline+12*3600000)};
   }
   const staff=await db().getSlice<any>(tenantId,'staff') || [];
-  const excess=staff.filter(s=>s.role!=='Owner' && isActiveStaff(s)).length>3;
+  const staffLimit = PLAN_LIMITS.free.staffCount;
+  const excess=staff.filter(s=>s.role!=='Owner' && isActiveStaff(s)).length>staffLimit;
   if(excess) {
     // Stable priority: keep Cashiers, then Managers, then the earliest remaining active staff.
     const priority=(role:string)=>role==='Cashier'?0:role==='Manager'?1:2;
     const retained=new Set(staff.map((s,index)=>({s,index})).filter(({s})=>s.role!=='Owner' && isActiveStaff(s))
-      .sort((a,b)=>priority(a.s.role)-priority(b.s.role) || a.index-b.index).slice(0,3).map(({s})=>s.id));
+      .sort((a,b)=>priority(a.s.role)-priority(b.s.role) || a.index-b.index).slice(0,staffLimit).map(({s})=>s.id));
     await db().saveSlice(tenantId,'staff',staff.map(s=>s.role!=='Owner' && isActiveStaff(s) && !retained.has(s.id)?{...s,status:'inactive',version:(s.version || 1)+1}:s));
   }
   if(!sub.inventoryFrozen) await db().saveObject(tenantId,'frozen_inventory_snapshot',{
@@ -117,7 +118,7 @@ export async function flagFinancialReview(tenantId:string,paymentId:string,reaso
  });
 }
 export async function selectFreeStaff(tenantId:string,ids:string[]) {
- if(!Array.isArray(ids) || ids.length>3 || new Set(ids).size!==ids.length) throw Object.assign(new Error('Select up to 3 staff.'),{status:400});
+ if(!Array.isArray(ids) || ids.length>PLAN_LIMITS.free.staffCount || new Set(ids).size!==ids.length) throw Object.assign(new Error(`Select up to ${PLAN_LIMITS.free.staffCount} staff.`),{status:400});
  await db().runTransaction(tenantId,async()=>{
   const sub=await getSubscription(tenantId);if(sub.plan!=='free') throw Object.assign(new Error('Staff selection is only needed on Free Starter.'),{status:400});
   const staff=await db().getSlice<any>(tenantId,'staff') || [];

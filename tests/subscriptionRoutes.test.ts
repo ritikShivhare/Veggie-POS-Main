@@ -17,11 +17,16 @@ beforeEach(async()=>{
 });
 async function request(path:string,body?:any,key?:string){return fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','x-session-id':token,...(key?{'idempotency-key':key}:{})},body:body===undefined?undefined:JSON.stringify(body)});}
 describe('lifecycle command boundaries',()=>{
- it('serializes concurrent creation at the last cycle order slot, including offline commands',async()=>{
-  await getSubscription(tenant);await db.saveSlice(tenant,'orders',Array.from({length:29},(_,i)=>({id:'old'+i,date:new Date().toISOString(),created_at:new Date().toISOString(),status:'Completed'})));
+ it.each([
+  {plan:'Free',existing:29,statuses:[200,200],total:31},
+  {plan:'trial',existing:249,statuses:[200,403],total:250},
+ ])('handles concurrent online and offline orders at the $plan boundary',async({plan,existing,statuses,total})=>{
+  if(plan==='trial') await startTrial(tenant);
+  else await getSubscription(tenant);
+  await db.saveSlice(tenant,'orders',Array.from({length:existing},(_,i)=>({id:'old'+i,date:new Date().toISOString(),created_at:new Date().toISOString(),status:'Completed'})));
   const order=(id:string)=>({id,items:[{menuItemId:'meal',quantity:1}],status:'Completed',paymentMethod:'Cash'});
   const responses=await Promise.all([request('/orders',order('a'),'cycle-command-a'),request('/sync/outbox',{operationId:'op-b',entityType:'order',operationType:'CREATE',entityId:'b',payload:order('b')},'cycle-command-b')]);
-  expect(responses.map(r=>r.status).sort()).toEqual([200,403]);expect((await db.getSlice(tenant,'orders'))!.length).toBe(30);
+  expect(responses.map(r=>r.status).sort()).toEqual(statuses);expect((await db.getSlice(tenant,'orders'))!.length).toBe(total);
  });
  it('rejects Free inventory and sync writes while billing remains accessible',async()=>{
   expect((await request('/ingredients',{id:'rice',name:'Rice'})).status).toBe(403);

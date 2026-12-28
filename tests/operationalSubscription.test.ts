@@ -54,12 +54,12 @@ it('rolls settlement back if the recovery audit cannot persist',async()=>{
  const original=auditLogService.log.bind(auditLogService);vi.spyOn(auditLogService,'log').mockImplementation(async(...args)=>{if(args[1]==='FROZEN_KOT_RECOVERED')throw new Error('Audit write failed');return original(...args);});
  expect((await recovery()).status).toBe(500);expect(await db.getSlice(tenant,'payments')).toEqual([]);expect((await db.getSlice<any>(tenant,'orders'))[0].status).toBe('Ready');
 });
-it('retains the first three active staff with Cashier/Manager priority and never revives inactive records',async()=>{
+it('retains one active staff member with Cashier/Manager priority and never revives inactive records',async()=>{
  const list=[['owner','Owner','active'],['waiter1','Waiter','active'],['waiter2','Waiter','active'],['cashier1','Cashier','active'],['manager1','Manager','active'],['cashier2','Cashier','active'],['disabled','Cashier','inactive']].map(([id,role,status])=>({id,role,status,name:id,pin:'unchanged-hash',version:1}));
  await db.saveSlice(tenant,'staff',list);await saveSubscription(tenant,{plan:'pro',status:'active',isReadOnly:false,inventoryFrozen:false,paidUntil:new Date(Date.now()-1000).toISOString()});
  const keepSession=await sessionService.createSession(tenant,'cashier1','Cashier','Cashier','','',['billing']);
  const sub=await getSubscription(tenant),staff=await db.getSlice<any>(tenant,'staff');
- expect(staff.filter(s=>s.role!=='Owner' && s.status==='active').map(s=>s.id)).toEqual(['cashier1','manager1','cashier2']);
+ expect(staff.filter(s=>s.role!=='Owner' && s.status==='active').map(s=>s.id)).toEqual(['cashier1']);
  expect(staff.find(s=>s.id==='owner').status).toBe('active');expect(staff.find(s=>s.id==='disabled').status).toBe('inactive');expect(staff.every(s=>s.pin==='unchanged-hash')).toBe(true);expect(sub.staffSelectionRequired).toBe(true);
  expect(await sessionService.validateAndTouchSession(tenant,keepSession.sessionId)).not.toBeNull();
 });
@@ -70,7 +70,9 @@ it('lets Owner change Free staff selection repeatedly after the initial downgrad
  expect((await db.getSlice<any>(tenant,'staff')).filter(s=>s.role!=='Owner' && s.status==='active').map(s=>s.id)).toEqual(['manager']);
 });
 it('does not revoke retained counter staff when Owner saves the same Free selection',async()=>{
+ expect((await request('/billing/select-staff',{staffIds:['cashier','manager']})).status).toBe(400);
+ expect((await request('/billing/select-staff',{staffIds:['cashier']})).status).toBe(200);
  const cashierSession=await sessionService.createSession(tenant,'cashier','Cashier','Cashier','','',['billing']);
- expect((await request('/billing/select-staff',{staffIds:['cashier','manager']})).status).toBe(200);
+ expect((await request('/billing/select-staff',{staffIds:['cashier']})).status).toBe(200);
  expect(await sessionService.validateAndTouchSession(tenant,cashierSession.sessionId)).not.toBeNull();
 });
