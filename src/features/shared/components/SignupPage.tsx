@@ -284,7 +284,7 @@ export default function SignupPage({ onBack, onSignupSuccess, initialData }: Sig
               <form onSubmit={handleRegisterSubmit} className="space-y-4 text-left">
                 {/* Business details */}
                 <div className="space-y-1">
-                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Business / Store Name</label>
+                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Business / Store Name</label>
                   <div className="relative">
                     <Building className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
                     <input
@@ -301,7 +301,7 @@ export default function SignupPage({ onBack, onSignupSuccess, initialData }: Sig
                 {/* Owner profile */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Owner Full Name</label>
+                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Owner Full Name</label>
                     <div className="relative">
                       <Users className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
                       <input
@@ -316,7 +316,7 @@ export default function SignupPage({ onBack, onSignupSuccess, initialData }: Sig
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Phone Number</label>
+                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Phone Number</label>
                     <div className="relative">
                       <Phone className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
                       <input
@@ -332,7 +332,7 @@ export default function SignupPage({ onBack, onSignupSuccess, initialData }: Sig
 
                 {/* Email address */}
                 <div className="space-y-1">
-                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Email ID (Verification Required)</label>
+                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Email ID (Verification Required)</label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
                     <input
@@ -349,7 +349,7 @@ export default function SignupPage({ onBack, onSignupSuccess, initialData }: Sig
                 {/* Password & Pin config */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Account Password</label>
+                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Account Password</label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
                       <input
@@ -372,7 +372,7 @@ export default function SignupPage({ onBack, onSignupSuccess, initialData }: Sig
 
                   <div className="space-y-1">
                     <div className="flex justify-between items-center">
-                      <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">5-Digit Terminal PIN</label>
+                      <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">5-Digit Terminal PIN</label>
                     </div>
                     <div className="relative">
                       <Key className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
@@ -391,7 +391,7 @@ export default function SignupPage({ onBack, onSignupSuccess, initialData }: Sig
 
                 {/* Region */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Operating Region</label>
+                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Operating Region</label>
                   <select
                     value={region}
                     onChange={(e) => setRegion(e.target.value)}
@@ -476,7 +476,7 @@ export default function SignupPage({ onBack, onSignupSuccess, initialData }: Sig
 
               <form onSubmit={handleVerifySubmit} className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono text-center block">
+                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans text-center block">
                     Enter 6-Digit Verification Code
                   </label>
                   <input

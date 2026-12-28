@@ -474,10 +474,10 @@ export default function SaasAdminDashboard({
             <span>Aatmyam Pos SaaS Master Command Center</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-            SaaS Owner Dashboard (सॉस एडमिन पैनल)
+            SaaS Owner Dashboard
           </h1>
           <p className="text-white/80 text-xs md:text-sm max-w-2xl leading-relaxed">
-            यहाँ से आप अपने सभी रजिस्टर्ड रेस्टोरेंट्स (Tenants) को लाइव देख सकते हैं, एक क्लिक में उनके डैशबोर्ड पर स्विच कर सकते हैं और रीयल-टाइम डेटा सिंक टेबल्स की निगरानी कर सकते हैं।
+            Manage registered restaurants, switch workspaces and monitor data synchronization.
           </p>
         </div>
       </div>
@@ -674,10 +674,10 @@ export default function SaasAdminDashboard({
         <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50">
           <div className="space-y-1">
             <h3 className="font-extrabold text-sm text-slate-900 tracking-tight">
-              Registered Restaurants & Business Switcher (पंजीकृत रेस्टोरेंट्स)
+              Registered Restaurants & Business Switcher
             </h3>
             <p className="text-[11px] text-slate-500">
-              निचे दिए गए किसी भी रेस्टोरेंट के <b>"Activate Workspace"</b> बटन को दबाकर आप तुरंत उसका लाइव डेटा देख और एडिट कर सकते हैं।
+              Select <b>Activate Workspace</b> to view or edit a restaurant’s live data.
             </p>
           </div>
 
@@ -724,7 +724,7 @@ export default function SaasAdminDashboard({
 
             <form onSubmit={handleQuickRegisterSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase font-mono text-slate-500">Business Name</label>
+                <label className="text-[10px] font-bold uppercase font-sans text-slate-500">Business Name</label>
                 <input
                   type="text"
                   placeholder="e.g. Royal Veggie Bistro"
@@ -735,7 +735,7 @@ export default function SaasAdminDashboard({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase font-mono text-slate-500">Owner Full Name</label>
+                <label className="text-[10px] font-bold uppercase font-sans text-slate-500">Owner Full Name</label>
                 <input
                   type="text"
                   placeholder="e.g. Rahul Sharma"
@@ -746,7 +746,7 @@ export default function SaasAdminDashboard({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase font-mono text-slate-500">Owner Phone Number</label>
+                <label className="text-[10px] font-bold uppercase font-sans text-slate-500">Owner Phone Number</label>
                 <input
                   type="tel"
                   placeholder="e.g. 9876543210"
@@ -757,7 +757,7 @@ export default function SaasAdminDashboard({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase font-mono text-slate-500">Email ID</label>
+                <label className="text-[10px] font-bold uppercase font-sans text-slate-500">Email ID</label>
                 <input
                   type="email"
                   placeholder="e.g. owner@veggie.com"
@@ -768,7 +768,7 @@ export default function SaasAdminDashboard({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase font-mono text-slate-500">Region</label>
+                <label className="text-[10px] font-bold uppercase font-sans text-slate-500">Region</label>
                 <select
                   value={region}
                   onChange={(e) => setRegion(e.target.value)}
@@ -783,7 +783,7 @@ export default function SaasAdminDashboard({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase font-mono text-slate-500">5-Digit Owner PIN</label>
+                <label className="text-[10px] font-bold uppercase font-sans text-slate-500">5-Digit Owner PIN</label>
                 <input
                   type="text"
                   maxLength={5}
@@ -825,7 +825,7 @@ export default function SaasAdminDashboard({
               onChange={(e) => setRegionFilter(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-700 font-medium cursor-pointer focus:outline-none"
             >
-              <option value="all">All Regions (सभी क्षेत्र)</option>
+              <option value="all">All Regions</option>
               <option value="North India / Delhi">North India / Delhi</option>
               <option value="South India / Bengaluru">South India / Bengaluru</option>
               <option value="West India / Mumbai">West India / Mumbai</option>
@@ -840,7 +840,7 @@ export default function SaasAdminDashboard({
               onChange={(e) => setStatusFilter(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-700 font-medium cursor-pointer focus:outline-none"
             >
-              <option value="all">All Status (सभी स्टेटस)</option>
+              <option value="all">All Status</option>
               <option value="active">Active System</option>
               <option value="pending">Pending Onboarding</option>
               <option value="suspended">Suspended Workspace</option>
@@ -1034,10 +1034,10 @@ export default function SaasAdminDashboard({
             <div>
               <h3 className="font-extrabold text-sm text-slate-900 tracking-tight flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-pink-600" />
-                <span>Website Walkthrough Requests & Demo Bookings (वॉकथ्रू लीड्स व इंक्वायरी)</span>
+                <span>Website Walkthrough Requests & Demo Bookings</span>
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                यहाँ वेबसाइट से आने वाले सभी रेस्टोरेंट ओनर्स की 15-मिनट वॉकथ्रू रिक्वेस्ट और उनका <b>पूरा पता (Address)</b> दिखता है।
+                Review 15-minute walkthrough requests and restaurant addresses.
               </p>
             </div>
 
@@ -1101,12 +1101,12 @@ export default function SaasAdminDashboard({
                   <th className="py-3 px-3 min-w-[220px]">
                     <div className="flex items-center gap-1.5 text-slate-800">
                       <MapPin className="w-3.5 h-3.5 text-rose-600" />
-                      <span>Address (रेस्टोरेंट का पता)</span>
+                      <span>Address</span>
                     </div>
                   </th>
                   <th className="py-3 px-3">Contact Person</th>
                   <th className="py-3 px-3">Preferred Slot & Focus</th>
-                  <th className="py-3 px-3">Status (स्थिति)</th>
+                  <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-3 text-right">Actions (WhatsApp / Onboard)</th>
                 </tr>
               </thead>
@@ -1305,7 +1305,7 @@ export default function SaasAdminDashboard({
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
           <h3 className="font-extrabold text-sm text-slate-900 tracking-tight flex items-center gap-1.5 font-display">
             <Database className="w-4 h-4 text-pink-600" />
-            Restaurant Database Sync Logs (डेटाबेस सिंक लॉग)
+            Restaurant Database Sync Logs
           </h3>
           <p className="text-xs text-slate-500 leading-relaxed">
             No synchronization activity recorded yet. Live sync-event logging is not connected to this dashboard.

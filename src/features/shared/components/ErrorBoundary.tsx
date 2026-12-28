@@ -153,7 +153,7 @@ function ErrorFallbackView({
             Aatmyam Pos Encountered a Crash
           </h1>
           <p className="text-slate-400 text-sm max-w-md">
-            एप्लीकेशन में कोई तकनीकी समस्या आई है। हमने इस क्रैश को Sentry मॉनिटरिंग सर्वर पर रिपोर्ट कर दिया है।
+            Reload the page to try again. If the problem continues, contact support.
           </p>
         </div>
 
@@ -203,7 +203,7 @@ function ErrorFallbackView({
               className="flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300 font-semibold transition cursor-pointer"
             >
               {showStack ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-              <span>{showStack ? "Hide technical stack trace" : "Show technical stack trace (डायग्नोस्टिक जानकारी)"}</span>
+              <span>{showStack ? "Hide technical stack trace" : "Show technical stack trace"}</span>
             </button>
 
             {showStack && (

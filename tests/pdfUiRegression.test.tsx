@@ -19,15 +19,15 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount());host.remove(); });
 async function click(text:string) { await act(async () => { Array.from(host.querySelectorAll('button')).find(button=>button.textContent?.includes(text))!.click(); }); }
-it('switches report UI to English without Hindi labels or automatic AI requests', async () => {
+it('opens reports in English without automatic AI requests', async () => {
  const generate=vi.fn();await act(async()=>root.render(<AIReportsView handleGenerateAIReport={generate} isGeneratingReport={false} aiReport="" reportError=""/>));
- await click('अंग्रेज़ी');expect(host.textContent).not.toMatch(/[\u0900-\u097f]/);expect(generate).not.toHaveBeenCalled();
+ expect(host.textContent).not.toMatch(/[\u0900-\u097f]/);expect(generate).not.toHaveBeenCalled();
  await click('Run AI Diagnosis');expect(generate).toHaveBeenCalledWith('english');
 });
-it('uses Hindi labels throughout the report cards and does not mix a prior English document', async () => {
+it('uses English labels and hides stale reports', async () => {
  await act(async()=>root.render(<AIReportsView handleGenerateAIReport={vi.fn()} isGeneratingReport={false} aiReport="English report from a prior selection" reportError=""/>));
- expect(host.textContent).not.toMatch(/Orders|Active Staff|Cards|Full Doc|Cash|Stock|Margin|AI Business/);
- await click('पूरा दस्तावेज़');expect(host.textContent).not.toContain('English report from a prior selection');
+ expect(host.textContent).toContain("AI Business");
+ await click('Full Document');expect(host.textContent).not.toContain('English report from a prior selection');
 });
 it.each(['Cashier','Waiter','Cook'])('hides manual points controls and starting balance for %s',async role=>{
  mocks.role=role;await act(async()=>root.render(<CRMLoyalty customers={[guest]} setCustomers={vi.fn()}/>));

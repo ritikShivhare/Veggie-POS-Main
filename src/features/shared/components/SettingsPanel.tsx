@@ -69,10 +69,6 @@ export default function SettingsPanel({
   const [subTab, setSubTab] = useState<"general" | "billing" | "operations" | "staff" | "notifications" | "advanced">(() =>
     new URLSearchParams(window.location.search).get("checkout") === "return" ? "billing" : "general"
   );
-  const [generalPane,setGeneralPane] = useState<"password"|"language">("language");
-  const [currentLang, setCurrentLang] = useState<string>(() => {
-    return localStorage.getItem("veggiepos_language") || "en";
-  });
 
   // Password change states
   const [currentPinInput, setCurrentPinInput] = useState("");
@@ -262,70 +258,15 @@ export default function SettingsPanel({
       settingsTitle: "Aatmyam Pos Administration Settings",
       generalTab: "General Settings",
       passwordTab: "Change PIN / Password",
-      languageTab: "Language Change",
       currentPin: "Current PIN/Password",
       newPin: "New PIN/Password (4-6 digits)",
       confirmPin: "Confirm New PIN/Password",
       saveChanges: "Save Security Changes",
-      selectLanguage: "Select Terminal Language",
-      activeLang: "Active Language",
-      saveLanguage: "Apply Language"
     },
-    hi: {
-      terminalRules: "टर्मिनल और परिचालन नियम",
-      monitoringAlerting: "उत्पादन निगरानी और चेतावनी",
-      gdprPrivacy: "जीडीपीआर गोपनीयता और डेटा सुवाह्यता",
-      staffCredentials: "स्टाफ क्रेडेंशियल और अनुमतियाँ नियंत्रण",
-      settingsTitle: "वेजीपीओएस प्रशासनिक सेटिंग्स",
-      generalTab: "सामान्य सेटिंग्स",
-      passwordTab: "पिन / पासवर्ड बदलें",
-      languageTab: "भाषा बदलें",
-      currentPin: "वर्तमान पिन/पासवर्ड",
-      newPin: "नया पिन/पासवर्ड (4-6 अंक)",
-      confirmPin: "नया पिन/पासवर्ड पुष्टि करें",
-      saveChanges: "सुरक्षा परिवर्तन सहेजें",
-      selectLanguage: "टर्मिनल भाषा चुनें",
-      activeLang: "सक्रिय भाषा",
-      saveLanguage: "भाषा लागू करें"
-    },
-    es: {
-      terminalRules: "Reglas Operativas y de Terminal",
-      monitoringAlerting: "Monitoreo de Producción y Alertas",
-      gdprPrivacy: "Privacidad GDPR y Portabilidad de Datos",
-      staffCredentials: "Credenciales de Personal y Control de Permisos",
-      settingsTitle: "Configuración Administrativa de Aatmyam Pos",
-      generalTab: "Configuración General",
-      passwordTab: "Cambiar PIN / Contraseña",
-      languageTab: "Cambiar Idioma",
-      currentPin: "PIN/Contraseña Actual",
-      newPin: "Nuevo PIN/Contraseña (4-6 dígitos)",
-      confirmPin: "Confirmar Nuevo PIN/Contraseña",
-      saveChanges: "Guardar Cambios de Seguridad",
-      selectLanguage: "Seleccionar Idioma de la Terminal",
-      activeLang: "Idioma Activo",
-      saveLanguage: "Aplicar Idioma"
-    },
-    fr: {
-      terminalRules: "Règles Opérationnelles et du Terminal",
-      monitoringAlerting: "Surveillance de Production et Alertes",
-      gdprPrivacy: "Confidentialité GDPR et Portabilité des Données",
-      staffCredentials: "Identifiants du Personnel et Contrôle des Permissions",
-      settingsTitle: "Paramètres d'Administration Aatmyam Pos",
-      generalTab: "Paramètres Généraux",
-      passwordTab: "Modifier le PIN / Mot de passe",
-      languageTab: "Changer de Langue",
-      currentPin: "PIN/Mot de passe Actuel",
-      newPin: "Nouveau PIN/Mot de passe (4-6 chiffres)",
-      confirmPin: "Confirmer le Nouveau PIN/Mot de passe",
-      saveChanges: "Enregistrer les Modifications",
-      selectLanguage: "Sélectionner la Langue du Terminal",
-      activeLang: "Langue Active",
-      saveLanguage: "Appliquer la Langue"
-    }
   };
 
   const t = (key: string) => {
-    return translations[currentLang]?.[key] || translations["en"]?.[key] || key;
+    return translations["en"]?.[key] || key;
   };
 
   const handlePasswordChange=async(e:React.FormEvent)=>{
@@ -338,23 +279,6 @@ export default function SettingsPanel({
     }catch(error:any){setPwError(error.message);}
   };
 
-  const handleLanguageSelect = (lang: string) => {
-    setCurrentLang(lang);
-    localStorage.setItem("veggiepos_language", lang);
-
-    // Dispatch a custom event so other components can listen to language change
-    window.dispatchEvent(new Event("languagechange"));
-
-    let localizedMsg = "Language successfully updated!";
-    if (lang === "hi") localizedMsg = "भाषा सफलतापूर्वक हिन्दी में बदल दी गई है!";
-    if (lang === "es") localizedMsg = "¡Idioma actualizado con éxito!";
-    if (lang === "fr") localizedMsg = "Langue mise à jour avec succès!";
-
-    setToastMessage({
-      type: "success",
-      text: localizedMsg
-    });
-  };
 
   const triggerTestAlert = async (type: "Slack Webhook" | "Sentry DSN" | "Email Address") => {
     if (type === "Slack Webhook") setTestingSlack(true);
@@ -426,7 +350,7 @@ export default function SettingsPanel({
 
             {/* GST Rate Preset Buttons */}
             <div className="space-y-3">
-              <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono">
+              <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-sans">
                 Quick Preset Rates
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -758,13 +682,8 @@ export default function SettingsPanel({
       </nav>
       {subTab === "general" && <div className="max-w-6xl mx-auto space-y-5">
         <div className="rounded-xl bg-white border border-slate-200 p-4">
-          <h2 className="text-sm font-bold mb-3">Account &amp; Language</h2>
-          <div className="flex gap-2">
-            <button type="button" onClick={()=>setGeneralPane("password")} className={`text-xs px-3 py-2 rounded ${generalPane==="password"?"bg-blue-600 text-white":"bg-slate-100 text-slate-700"}`}>Owner PIN / Password</button>
-            <button type="button" onClick={()=>setGeneralPane("language")} className={`text-xs px-3 py-2 rounded ${generalPane==="language"?"bg-blue-600 text-white":"bg-slate-100 text-slate-700"}`}>Language</button>
-          </div>
+          <h2 className="text-sm font-bold mb-3">Account security</h2>
         </div>
-        {generalPane==="password" && (
         <div className="max-w-xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6 animate-fadeIn">
           <div className="border-b border-slate-100 pb-4">
             <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -772,9 +691,7 @@ export default function SettingsPanel({
               <span>{t("passwordTab")}</span>
             </h2>
             <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-              {currentLang === "hi"
-                ? "सुरक्षा कारणों से, सुनिश्चित करें कि आपका नया पिन मजबूत है और केवल आपके पास ही सुरक्षित है।"
-                : "For security, ensure your terminal pin is confidential and only known to authorized users."}
+              Keep your terminal PIN private and share it only with authorized staff.
             </p>
           </div>
 
@@ -840,64 +757,6 @@ export default function SettingsPanel({
           </form>
 
         </div>
-      )}
-        {generalPane==="language" && (
-        <div className="max-w-xl mx-auto bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6 animate-fadeIn">
-          <div className="border-b border-slate-100 pb-4">
-            <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-              <Globe className="w-5 h-5 text-blue-600" />
-              <span>{t("selectLanguage")}</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-              {currentLang === "hi"
-                ? "अपनी पसंदीदा भाषा चुनें। यह भाषा इस एडमिनिस्ट्रेशन सेटिंग्स पैनल में तत्परता से लागू होगी।"
-                : "Choose your preferred system language. This will dynamically update the system administration interface."}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[
-              { code: "en", label: "English", native: "English", flag: "🇺🇸" },
-              { code: "hi", label: "Hindi", native: "हिन्दी", flag: "🇮🇳" },
-              { code: "es", label: "Spanish", native: "Español", flag: "🇪🇸" },
-              { code: "fr", label: "French", native: "Français", flag: "🇫🇷" }
-            ].map((lang) => {
-              const isSelected = currentLang === lang.code;
-              return (
-                <button
-                  key={lang.code}
-                  onClick={() => handleLanguageSelect(lang.code)}
-                  className={`p-4 rounded-xl border text-left flex items-center justify-between transition cursor-pointer ${
-                    isSelected
-                      ? "border-blue-600 bg-blue-50/50"
-                      : "border-slate-200 bg-slate-50 hover:bg-slate-100"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl select-none">{lang.flag}</span>
-                    <div>
-                      <h3 className="font-bold text-slate-800 text-xs">{lang.label}</h3>
-                      <p className="text-[10px] text-slate-500 mt-0.5">{lang.native}</p>
-                    </div>
-                  </div>
-                  {isSelected && (
-                    <div className="w-5 h-5 rounded-full bg-blue-600 flex items-center justify-center">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="p-4 bg-slate-50 border border-slate-150 rounded-xl text-slate-500 text-[11px] leading-relaxed">
-            <span className="font-bold text-slate-700">{t("activeLang")}:</span>{" "}
-            <span className="font-mono bg-white px-2 py-0.5 rounded border border-slate-200 text-slate-800 uppercase font-bold">
-              {currentLang}
-            </span>
-          </div>
-        </div>
-      )}
       </div>}
       {subTab === "operations" && <div className="max-w-6xl mx-auto space-y-5">
           {/* Terminal & Operational Rules */}

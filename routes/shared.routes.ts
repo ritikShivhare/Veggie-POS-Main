@@ -153,9 +153,9 @@ router.get("/reports", authMiddleware, requireRole("Owner"), async (req, res) =>
 });
 
 router.post("/reports/generate", authMiddleware, requireRole("Owner"), async (req, res) => {
-  const { salesData, inventoryData, shiftsData, language } = req.body;
+  const { salesData, inventoryData, shiftsData } = req.body;
   try {
-    const result = await runAiReport((req as any).tenantId,()=>reportService.generateReport(salesData, inventoryData, shiftsData, language || "hindi"));
+    const result = await runAiReport((req as any).tenantId,()=>reportService.generateReport(salesData, inventoryData, shiftsData, "english"));
     res.json({
       success: true,
       ...result

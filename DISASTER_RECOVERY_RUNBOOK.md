@@ -30,7 +30,7 @@ PITR must be activated via the Supabase admin panel to guarantee continuous real
 
 ---
 
-## 🚨 Disaster Recovery Execution Steps (अगर DB corrupt ho jaye to kya karein?)
+## 🚨 Disaster Recovery Execution Steps for Database Corruption
 
 When database corruption is identified, execute the following steps sequentially to prevent split-brain states and fully restore the database.
 

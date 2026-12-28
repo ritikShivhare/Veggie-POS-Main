@@ -310,8 +310,7 @@ export default function POSBilling({
     return menuItems.filter((item) => {
       const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
       const matchesSearch =
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (item.nameHindi && item.nameHindi.toLowerCase().includes(searchQuery.toLowerCase()));
+        item.name.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     });
   }, [menuItems, selectedCategory, searchQuery]);
@@ -785,11 +784,6 @@ export default function POSBilling({
                       <h3 className="font-display font-bold text-slate-800 text-sm line-clamp-1 group-hover:text-blue-600 transition">
                         {item.name}
                       </h3>
-                      {item.nameHindi && (
-                        <p className="text-slate-400 text-xs font-semibold font-sans mt-0.5">
-                          {item.nameHindi}
-                        </p>
-                      )}
                     </div>
 
                     <div className="mt-4 flex items-end justify-between">

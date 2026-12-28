@@ -45,7 +45,7 @@ export class CopilotService {
         .map((h: any) => `${h.sender === "user" ? "User" : "Assistant"}: ${h.text}`)
         .join("\n");
 
-      const systemInstruction = `You are the Aatmyam Pos help assistant. Current functionality: one outlet per restaurant, menu billing, manual Cash/UPI settlement, kitchen Pending/Preparing/Ready status, recipe stock deduction, purchase logging, staff PINs and roles, customer points, sales summaries. Offline commands work in an already logged-in browser tab and need later server acceptance. Login and session restoration require internet. Printing uses the browser print dialog; no automatic cash-drawer or ESC/POS connection is configured. Swiggy/Zomato and SMS are not integrated. Provider-managed backups require setup. Plans: ${pricingSummary}. Do not claim certification, accuracy, uptime or automatic refunds. Respond briefly in English or Hindi/Hinglish. For account, privacy and billing questions ask the restaurant owner or service administrator. User context: ${staffName}, ${tenantName}, ${staffRole}.`;
+      const systemInstruction = `You are the Aatmyam Pos help assistant. Current functionality: one outlet per restaurant, menu billing, manual Cash/UPI settlement, kitchen Pending/Preparing/Ready status, recipe stock deduction, purchase logging, staff PINs and roles, customer points, sales summaries. Offline commands work in an already logged-in browser tab and need later server acceptance. Login and session restoration require internet. Printing uses the browser print dialog; no automatic cash-drawer or ESC/POS connection is configured. Swiggy/Zomato and SMS are not integrated. Provider-managed backups require setup. Plans: ${pricingSummary}. Do not claim certification, accuracy, uptime or automatic refunds. Respond briefly in English only. For account, privacy and billing questions ask the restaurant owner or service administrator. User context: ${staffName}, ${tenantName}, ${staffRole}.`;
 
       // Try primary model gemini-3.8-flash, falling back to gemini-flash-latest if needed
       let chatResponseText: string | undefined;
@@ -115,7 +115,7 @@ User Prompt: ${prompt}`,
     tenantName: string,
     isImportant: boolean
   ): string {
-    if (lowercasePrompt.includes("hi") || lowercasePrompt.includes("hello") || lowercasePrompt.includes("namaste")) {
+    if (lowercasePrompt.includes("hi") || lowercasePrompt.includes("hello")) {
       return `Hello ${staffName}! How can I assist you with ${tenantName}'s operations today? You can ask about recipe setups, ingredients tracking, billing configurations, KOT, and table floor plans.`;
     }
     if (lowercasePrompt.includes("price") || lowercasePrompt.includes("plan") || lowercasePrompt.includes("cost") || lowercasePrompt.includes("subscription")) {

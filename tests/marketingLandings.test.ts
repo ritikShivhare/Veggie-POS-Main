@@ -20,3 +20,22 @@ it.each(LANDINGS)("publishes $path with matching content and plan", page => {
   expect(software.offers.priceCurrency).toBe("INR");
   expect(graph.find((node: any) => node["@type"] === "BreadcrumbList").itemListElement[1].item).toBe(url);
 });
+
+it.each([
+  ["/free-restaurant-billing-software", "figure dl"],
+  ["/restaurant-pos-under-500", "table caption"],
+  ["/gst-restaurant-billing", 'input[type="number"]'],
+  ["/kot-software", "section ol time"],
+])("pre-renders the specific example for %s", (path, selector) => {
+  const doc = new JSDOM(renderMarketingPage(path)).window.document;
+  expect(doc.querySelector("article " + selector)).not.toBeNull();
+});
+
+it("renders English public pages with sans-serif contact labels", () => {
+  const doc = new JSDOM(renderMarketingPage("/contact")).window.document;
+  const labels = [...doc.querySelectorAll("form label")];
+  expect(labels.length).toBeGreaterThan(5);
+  for (const label of labels) expect(label.classList.contains("font-sans")).toBe(true);
+  expect(doc.body.textContent).toContain("Restaurant / Outlet Address *");
+  expect(doc.body.textContent).not.toMatch(/[\u0900-\u097f]/);
+});

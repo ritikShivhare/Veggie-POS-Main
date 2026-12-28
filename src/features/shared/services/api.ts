@@ -41,7 +41,7 @@ export interface SyncResponse {
 }
 
 export interface ReportPayload {
-  language?: "hindi" | "hinglish" | "english";
+  language?: "english";
   salesData: {
     totalRevenue: number;
       netSales?:number;

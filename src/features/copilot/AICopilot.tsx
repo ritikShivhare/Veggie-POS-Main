@@ -40,11 +40,11 @@ export default function AICopilot({ activeTenant, currentStaff }: AICopilotProps
         {
           id: "msg-welcome",
           sender: "ai",
-          text: `Namaste & Welcome to Aatmyam Pos! I am your AI Product & Operations Advisor.
+          text: `Welcome to Aatmyam Pos! I am your AI Product & Operations Advisor.
 
 I have full information about our Touch POS Billing, Kitchen KOT/KDS, Recipe Bill of Materials (BOM), Table Floor Management, Pricing Plans, and ROI Leakage Protections.
 
-How can I help you or your restaurant today? (Feel free to ask in English or Hindi!)`,
+How can I help you or your restaurant today?`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
       ]);
@@ -110,10 +110,8 @@ How can I help you or your restaurant today? (Feel free to ask in English or Hin
         let reply = "Aatmyam Pos is in early access for restaurants and cafés. Explore billing, kitchen tickets, inventory, and reports in a walkthrough.";
         
         const lowercaseText = text.toLowerCase();
-        if (lowercaseText.includes("price") || lowercaseText.includes("cost") || lowercaseText.includes("plan") || lowercaseText.includes("pricing") || lowercaseText.includes("dam")) {
+        if (lowercaseText.includes("price") || lowercaseText.includes("cost") || lowercaseText.includes("plan") || lowercaseText.includes("pricing")) {
           reply = `Aatmyam Pos monthly plans:\n${planSummary}\nOne outlet per restaurant. Contact us to discuss setup and availability.`;
-        } else if (lowercaseText.includes("hindi") || lowercaseText.includes("kya") || lowercaseText.includes("kaise")) {
-          reply = `Aatmyam Pos abhi early access mein hai. Ismein billing, kitchen tickets aur inventory workflows ka walkthrough dekh sakte hain.\nMonthly plans:\n${planSummary}\nSetup timing aur device compatibility aapke restaurant ke liye check karni hogi.`;
         } else if (lowercaseText.includes("recipe") || lowercaseText.includes("ingredient") || lowercaseText.includes("stock") || lowercaseText.includes("inventory")) {
           reply = `In Aatmyam Pos, each dish links to raw ingredients via our Bill of Materials (BOM). When a cashier checks out an order at the POS, ingredient quantities (like cheese, coffee beans, sauces) are automatically deducted in real time, preventing inventory leakage.`;
         } else if (lowercaseText.includes("hardware") || lowercaseText.includes("printer") || lowercaseText.includes("ipad") || lowercaseText.includes("tablet")) {
@@ -236,10 +234,10 @@ How can I help you or your restaurant today? (Feel free to ask in English or Hin
             {/* SUGGESTIONS PILLS */}
             <div className="p-3 bg-[#F4F0E8] border-t border-[#EAE5DA] shrink-0 flex gap-2 overflow-x-auto whitespace-nowrap scrollbar-none">
               <button
-                onClick={() => handleSuggestionClick("Aatmyam Pos ke main features kya hain?")}
+                onClick={() => handleSuggestionClick("What can I do with Aatmyam POS?")}
                 className="px-2.5 py-1.5 bg-[#FBF9F5] border border-[#EAE5DA] hover:border-[#6E8F45] rounded-lg text-[10px] text-[#1C1E1B] font-semibold cursor-pointer transition-all"
               >
-                Features in Hindi 🇮🇳
+                Product features
               </button>
               <button
                 onClick={() => handleSuggestionClick("How does recipe inventory deduction work?")}

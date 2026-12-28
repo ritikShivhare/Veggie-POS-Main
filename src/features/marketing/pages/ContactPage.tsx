@@ -280,7 +280,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                   {/* Name and Email */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-bold text-[#181A18]">
+                      <label className="text-xs font-sans font-bold text-[#181A18]">
                         Your Full Name *
                       </label>
                       <input
@@ -294,7 +294,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-bold text-[#181A18]">
+                      <label className="text-xs font-sans font-bold text-[#181A18]">
                         Work Email *
                       </label>
                       <input
@@ -311,7 +311,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                   {/* Phone & Restaurant Name */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-bold text-[#181A18]">
+                      <label className="text-xs font-sans font-bold text-[#181A18]">
                         Phone / WhatsApp Number *
                       </label>
                       <input
@@ -325,7 +325,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-bold text-[#181A18]">
+                      <label className="text-xs font-sans font-bold text-[#181A18]">
                         Restaurant / Brand Name *
                       </label>
                       <input
@@ -341,10 +341,10 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
 
                   {/* Address Column (Added as requested by user) */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-mono font-bold text-[#181A18] flex items-center justify-between">
+                    <label className="text-xs font-sans font-bold text-[#181A18] flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-[#6E8F45]" />
-                        <span>Restaurant / Outlet Address * (रेस्टोरेंट का पूरा पता)</span>
+                        <span>Restaurant / Outlet Address *</span>
                       </span>
                       <span className="text-[10px] text-[#787F74] font-normal">Shop No, Street, City & Pincode</span>
                     </label>
@@ -361,7 +361,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                   {/* Format and Outlets */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-bold text-[#181A18]">
+                      <label className="text-xs font-sans font-bold text-[#181A18]">
                         Primary Format
                       </label>
                       <select
@@ -378,7 +378,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-bold text-[#181A18]">
+                      <label className="text-xs font-sans font-bold text-[#181A18]">
                         Number of Outlets
                       </label>
                       <select
@@ -393,7 +393,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
 
                   {/* Primary Focus */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-mono font-bold text-[#181A18]">
+                    <label className="text-xs font-sans font-bold text-[#181A18]">
                       What is your biggest operational focus right now?
                     </label>
                     <select
@@ -419,7 +419,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                   {/* Preferred Date & Timing */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-bold text-[#181A18] flex items-center gap-1.5">
+                      <label className="text-xs font-sans font-bold text-[#181A18] flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-[#6E8F45]" />
                         <span>Preferred Walkthrough Date</span>
                       </label>
@@ -433,7 +433,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-mono font-bold text-[#181A18] flex items-center gap-1.5">
+                      <label className="text-xs font-sans font-bold text-[#181A18] flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-[#6E8F45]" />
                         <span>Preferred Time Slot</span>
                       </label>
@@ -447,7 +447,7 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
                             key={t.val}
                             type="button"
                             onClick={() => setFormData({ ...formData, preferredTime: t.val })}
-                            className={`p-2 rounded-xl text-xs font-mono font-semibold border transition text-center cursor-pointer ${
+                            className={`p-2 rounded-xl text-xs font-sans font-semibold border transition text-center cursor-pointer ${
                               formData.preferredTime === t.val
                                 ? "bg-[#181A18] text-[#FBF9F5] border-[#181A18]"
                                 : "bg-[#FBF9F5] text-[#5A6056] border-[#EAE5DA] hover:border-[#6E8F45]"

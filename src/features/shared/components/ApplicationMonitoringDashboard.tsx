@@ -81,7 +81,7 @@ export default function ApplicationMonitoringDashboard() {
   const [showRunbookModal, setShowRunbookModal] = useState<boolean>(false);
 
   if (shouldCrash) {
-    throw new Error("Simulated React Boundary Crash: Master billing render tree loop overflowed. (सिम्युलेटेड रिएक्ट रेंडर क्रैश)");
+    throw new Error("Simulated React Boundary Crash: Master billing render tree loop overflowed.");
   }
 
   const fetchBackups = async (silent = false) => {
@@ -542,7 +542,7 @@ export default function ApplicationMonitoringDashboard() {
           <button
             onClick={() => {
               setSimulationStatus("Dispatching unhandled async rejection...");
-              Promise.reject(new Error("Simulated Sentry Unhandled Promise Rejection: API Request for /api/v1/billing-status timed out (असिंक्रोनस रिजेक्शन)"));
+              Promise.reject(new Error("Simulated Sentry Unhandled Promise Rejection: API Request for /api/v1/billing-status timed out"));
               setTimeout(() => {
                 setSimulationStatus("Async exception dispatched to window event listener.");
                 setTimeout(() => setSimulationStatus(null), 3000);
@@ -671,7 +671,7 @@ export default function ApplicationMonitoringDashboard() {
             className="self-start sm:self-auto py-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-lg shadow-sm border border-rose-100 transition flex items-center gap-1.5 cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5 text-rose-600" />
-            DR Recovery Runbook (डिजास्टर रिकवरी)
+            DR Recovery Runbook
           </button>
         </div>
 

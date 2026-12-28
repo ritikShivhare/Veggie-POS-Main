@@ -192,7 +192,7 @@ describe('Deployment audit: expected secure and consistent behavior', () => {
     expect(result.status).toBe(500);expect(result.data).toMatchObject({success:false,error:'EMAIL_SEND_FAILED'});
     expect(result.data.pendingToken).toBeUndefined();
   });
-  it.each(['x'.repeat(73),'अ'.repeat(25)])('rejects signup passwords that bcrypt would truncate',async(password)=>{
+  it.each(['x'.repeat(73),'€'.repeat(25)])('rejects signup passwords that bcrypt would truncate',async(password)=>{
     const result=await request('/auth/signup',{businessName:'Password length cafe',ownerName:'Owner',ownerPhone:'9000000000',email:'qa@example.test',pin:'85246',password});
     expect(result.status).toBe(422);expect(result.data.pendingToken).toBeUndefined();
   });

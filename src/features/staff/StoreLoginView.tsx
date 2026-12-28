@@ -111,7 +111,7 @@ export default function StoreLoginView({
           {/* Connection Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="store-code-input-field" className="text-xs font-mono font-bold text-[#181A18] uppercase tracking-wider flex flex-wrap gap-1 items-center justify-between">
+              <label htmlFor="store-code-input-field" className="text-xs font-sans font-bold text-[#181A18] uppercase tracking-wider flex flex-wrap gap-1 items-center justify-between">
                 <span>Store ID or Restaurant Code</span>
                 <span className="text-xs text-[#5A6056] normal-case">Code or restaurant name</span>
               </label>

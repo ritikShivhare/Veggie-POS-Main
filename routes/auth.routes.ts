@@ -269,7 +269,7 @@ async function removePendingSignupRecord(token: string): Promise<void> {
   pendingSignups.delete(token);
 }
 
-// POST /auth/signup - सिर्फ OTP भेजें
+// POST /auth/signup - Send only the OTP
 router.post("/auth/signup", async (req, res) => {
   const { businessName, ownerName, ownerPhone, email, pin, region, password } = req.body;
 

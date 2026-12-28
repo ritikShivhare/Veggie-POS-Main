@@ -192,28 +192,28 @@ export default function StaffQrModal({
           <div class="card">
             <div class="badge">Aatmyam Pos • Staff Terminal</div>
             <h1>${tenant.name}</h1>
-            <p class="sub">कर्मचारी लॉगिन क्यूआर कोड (Staff Quick Login)</p>
+            <p class="sub">Staff Quick Login</p>
 
             <div class="qr-wrapper">
               <img src="${qrDataUrl}" alt="Staff QR Code" />
             </div>
 
             <div class="instructions">
-              <strong style="display:block; margin-bottom:6px; color:#0f172a;">📱 लॉगिन करने का तरीका (Steps to Login):</strong>
+              <strong style="display:block; margin-bottom:6px; color:#0f172a;">How to sign in</strong>
               <ol>
-                <li>अपने मोबाइल कैमरे से यह QR Code स्कैन करें।</li>
-                <li>अपना <b>4-अंकों का गुप्त PIN</b> दर्ज करें।</li>
-                <li>अपनी शिफ्ट शुरू करें (Start Duty / Punch Orders)।</li>
+                <li>Scan this QR code with your phone camera.</li>
+                <li>Enter your private four-digit PIN.</li>
+                <li>Start your shift and take orders.</li>
               </ol>
             </div>
 
             <div>
-              <span style="font-size:11px; color:#64748b; display:block; margin-bottom:4px;">मैन्युअल स्टोर कोड (Store Outlet Code):</span>
+              <span style="font-size:11px; color:#64748b; display:block; margin-bottom:4px;">Store code for manual entry</span>
               <div class="store-code">${tenant.tenantId}</div>
             </div>
 
             <div class="footer">
-              सुरक्षित प्रमाणीकरण • Powered by Aatmyam Pos Cloud Suite
+              Secure sign-in • Powered by Aatmyam Pos Cloud Suite
             </div>
           </div>
           <script>
@@ -295,7 +295,7 @@ export default function StaffQrModal({
                 Staff Login QR Code
               </h2>
               <p className="text-[11px] text-slate-400">
-                कर्मचारी लॉगिन क्यूआर कोड • {tenant.name}
+                Staff sign-in code • {tenant.name}
               </p>
             </div>
           </div>
@@ -329,7 +329,7 @@ export default function StaffQrModal({
               </div>
               <div className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
                 <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-                <span>कर्मचारी अपने फोन कैमरे से स्कैन करके PIN डालेंगे</span>
+                <span>Scan with your phone camera and enter your PIN.</span>
               </div>
             </div>
 
@@ -337,7 +337,7 @@ export default function StaffQrModal({
             <div className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
               <div className="text-left">
                 <span className="text-[10px] uppercase font-mono font-bold text-slate-400 block">
-                  Store Code (स्टोर कोड)
+                  Store Code
                 </span>
                 <span className="text-sm font-mono font-bold text-emerald-400 select-all">
                   {tenant.tenantId}
@@ -376,7 +376,7 @@ export default function StaffQrModal({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-bold text-white">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>QR Security & Rotation (QR कोड बदलना)</span>
+                <span>QR Security & Rotation</span>
               </div>
               <span className="text-[10px] text-slate-500 font-mono">
                 Updated: {new Date(lastRotatedAt).toLocaleDateString()}
@@ -384,7 +384,7 @@ export default function StaffQrModal({
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              यदि कोई कर्मचारी नौकरी छोड़ देता है या आप पुराना QR कोड बंद करना चाहते हैं, तो <b>"Change QR Code"</b> दबाकर तुरंत नया कोड बना सकते हैं। पुराना QR कोड तुरंत काम करना बंद कर देगा।
+              If a staff member leaves, select <b>Change QR Code</b> to replace the code. The old code will stop working immediately.
             </p>
 
             {showConfirmRotate ? (
@@ -392,7 +392,7 @@ export default function StaffQrModal({
                 <div className="flex items-start gap-2 text-xs text-amber-300">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
                   <span>
-                    क्या आप वाकई नया QR कोड बनाना चाहते हैं? पहले से प्रिंट किए गए सभी पुराने QR कोड निष्क्रिय (Invalid) हो जाएंगे।
+                    Generate a new QR code? All printed copies of the previous code will stop working.
                   </span>
                 </div>
                 <div className="flex items-center gap-2 justify-end pt-1">
@@ -429,7 +429,7 @@ export default function StaffQrModal({
                 id="staff-qr-rotate-btn"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Change / Regenerate QR Code (QR बदलें)</span>
+                <span>Change / Regenerate QR Code</span>
               </button>
             )}
           </div>

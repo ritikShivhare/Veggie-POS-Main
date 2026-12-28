@@ -407,7 +407,7 @@ export default function LandingPage({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Business Name</label>
+                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Business Name</label>
                     <div className="relative">
                       <Building className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                       <input
@@ -421,7 +421,7 @@ export default function LandingPage({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Owner Full Name</label>
+                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Owner Full Name</label>
                     <div className="relative">
                       <Users className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                       <input
@@ -437,7 +437,7 @@ export default function LandingPage({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Owner Phone Number</label>
+                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Owner Phone Number</label>
                     <div className="relative">
                       <Phone className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                       <input
@@ -451,7 +451,7 @@ export default function LandingPage({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Email ID</label>
+                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Email ID</label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                       <input
@@ -466,7 +466,7 @@ export default function LandingPage({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Region</label>
+                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Region</label>
                   <div className="relative">
                     <MapPin className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                     <select
@@ -485,7 +485,7 @@ export default function LandingPage({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Admin Password</label>
+                    <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Admin Password</label>
                     <div className="relative">
                       <input
                         type={showRegPassword ? "text" : "password"}
@@ -506,7 +506,7 @@ export default function LandingPage({
 
                   <div className="space-y-1">
                     <div className="flex justify-between items-center">
-                      <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">5-Digit Owner PIN Code</label>
+                      <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">5-Digit Owner PIN Code</label>
                       <div className="relative group">
                         <HelpCircle className="w-3.5 h-3.5 text-slate-400 cursor-pointer hover:text-slate-600" />
                         <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover:block bg-slate-800 text-white text-[9px] p-2 rounded shadow-lg whitespace-nowrap z-50">
@@ -551,7 +551,7 @@ export default function LandingPage({
                 )}
 
                 <div className="space-y-1">
-                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Business Name</label>
+                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Business Name</label>
                   <div className="relative">
                     <Building className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                     <input
@@ -565,7 +565,7 @@ export default function LandingPage({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">Owner Email ID</label>
+                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">Owner Email ID</label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                     <input
@@ -579,7 +579,7 @@ export default function LandingPage({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-mono">5-Digit Owner PIN Passcode</label>
+                  <label className="text-[10px] uppercase tracking-wider text-slate-400 font-bold font-sans">5-Digit Owner PIN Passcode</label>
                   <input
                     type="password"
                     maxLength={5}

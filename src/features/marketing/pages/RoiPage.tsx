@@ -97,7 +97,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
 
               {/* Slider 1: Monthly Gross Sales */}
               <div className="space-y-2">
-                <div className="flex justify-between items-center text-xs font-mono">
+                <div className="flex justify-between items-center text-xs font-sans font-semibold">
                   <span className="font-bold text-[#181A18]">Average Monthly Sales (Per Outlet):</span>
                   <span className="text-sm font-bold text-[#6E8F45] bg-[#FBF9F5] px-2.5 py-1 rounded-lg border border-[#EAE5DA]">
                     {formatCurrency(monthlyRevenue)}
@@ -123,7 +123,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
 
               {/* Slider 2: Cash & Pilferage Leakage Rate */}
               <div className="space-y-2">
-                <div className="flex justify-between items-center text-xs font-mono">
+                <div className="flex justify-between items-center text-xs font-sans font-semibold">
                   <span className="font-bold text-[#181A18]">
                     Estimated cash loss (% of sales)
                   </span>
@@ -147,7 +147,7 @@ export default function RoiPage({ onNavigate }: RoiPageProps) {
 
               {/* Slider 3: Ingredient Spoilage Rate */}
               <div className="space-y-2">
-                <div className="flex justify-between items-center text-xs font-mono">
+                <div className="flex justify-between items-center text-xs font-sans font-semibold">
                   <span className="font-bold text-[#181A18]">
                     Estimated ingredient waste and extra portions (% of sales)
                   </span>

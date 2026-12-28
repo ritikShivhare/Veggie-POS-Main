@@ -717,11 +717,6 @@ export default function InventoryManagement({
                       <h3 className="font-display font-bold text-white text-sm line-clamp-1">
                         {item.name}
                       </h3>
-                      {item.nameHindi && (
-                        <p className="text-slate-400 text-xs font-semibold font-sans mt-0.5">
-                          {item.nameHindi}
-                        </p>
-                      )}
 
                       <div className="mt-4 space-y-1.5 text-xs">
                         <div className="flex justify-between">
@@ -1507,17 +1502,6 @@ export default function InventoryManagement({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-slate-400 font-medium">Hindi Translation Name (Optional)</label>
-                <input
-                  type="text"
-                  placeholder="e.g., काजू करी"
-                  value={newMenuItem.nameHindi}
-                  onChange={(e) => setNewMenuItem({ ...newMenuItem, nameHindi: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
-                  id="menu-item-hindi-input"
-                />
-              </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">

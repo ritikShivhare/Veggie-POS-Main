@@ -613,7 +613,7 @@ export function useSyncState({ activeTenantId, currentStaff, currentSessionId }:
   }, [orders, shifts, ingredients]);
 
   // Request executive business report using Gemini API route proxy
-  const handleGenerateAIReport = async (language: "hindi" | "hinglish" | "english" = "hindi") => {
+  const handleGenerateAIReport = async (language: "english" = "english") => {
     setIsGeneratingReport(true);
     setReportError("");
     setAiReport("");

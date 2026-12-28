@@ -373,13 +373,13 @@ export default function StaffShifts({
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-sm font-bold text-white">Staff Login QR Code (कर्मचारी QR)</h3>
+                            <h3 className="text-sm font-bold text-white">Staff Login QR Code</h3>
                             <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold uppercase">
                               PIN Ready
                             </span>
                           </div>
                           <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                            कर्मचारियों को अपने फोन से 4-अंकों के PIN द्वारा लॉगिन कराने के लिए QR कोड दिखाएं या स्टैंडी प्रिंट करें।
+                            Staff can scan the code on their phones and sign in with their four-digit PIN.
                           </p>
                         </div>
                       </div>
@@ -427,12 +427,12 @@ export default function StaffShifts({
                             className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-white focus:outline-none focus:border-emerald-500 transition text-xs cursor-pointer"
                             id="staff-role-select"
                           >
-                            <option value="Cashier">Cashier (कैशियर)</option>
-                            <option value="Waiter">Waiter / Steward (वेटर)</option>
-                            <option value="Chef">Chef / Cook (रसोइया)</option>
-                            <option value="Manager">Manager (मैनेजर)</option>
-                            <option value="Owner">Owner (मालिक)</option>
-                            <option value="Custom">Custom / Other (हाथ से पद लिखें)...</option>
+                            <option value="Cashier">Cashier</option>
+                            <option value="Waiter">Waiter / Steward</option>
+                            <option value="Chef">Chef / Cook</option>
+                            <option value="Manager">Manager</option>
+                            <option value="Owner">Owner</option>
+                            <option value="Custom">Custom / Other...</option>
                           </select>
                         </div>
 
@@ -456,7 +456,7 @@ export default function StaffShifts({
                       {newRole === "Custom" && (
                         <div className="animate-fadeIn">
                           <label className="block text-[10px] font-bold text-amber-400 uppercase tracking-wider mb-1">
-                            Custom Position Title (हाथ से लिखें)*:
+                            Custom Position Title*:
                           </label>
                           <input
                             type="text"
