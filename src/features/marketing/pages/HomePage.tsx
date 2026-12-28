@@ -93,13 +93,13 @@ export default function HomePage({ onNavigate }: HomePageProps) {
 
               {/* Main Headline */}
               <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-[#181A18] tracking-tight leading-[1.12]">
-                Restaurant POS for <br className="hidden sm:block" />
+                Free billing software and POS for <br className="hidden sm:block" />
                 <span className="italic text-[#6E8F45]">independent restaurants</span> and cafés in India.
               </h1>
 
               {/* Editorial Subhead */}
               <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed max-w-2xl">
-                Manage billing, kitchen tickets, recipe-linked inventory and staff permissions in one browser-based workspace.
+                Start free with GST billing, kitchen tickets and UPI payments. Paid plans start at ₹499 per 30 days.
                 Aatmyam Pos currently supports one outlet per restaurant and is available in early access.
               </p>
 

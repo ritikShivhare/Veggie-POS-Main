@@ -28,7 +28,7 @@ export default function PublicWebsiteStatistics({publicView}: {publicView: boole
       <h2 className="font-serif text-lg">Cookies &amp; privacy</h2>
       <p className="mt-1 text-xs leading-relaxed">We use essential cookies for sign-in. With your permission, Google Analytics cookies help us understand visits to our public website. You can reject optional cookies and still use the site.</p>
       <p className="mt-1 text-xs leading-relaxed">Restaurant bills, customer details and staff PINs are not included.</p>
-      <a href="/privacy" className="mt-2 inline-block text-xs underline text-[#567234]">Read our Privacy Policy</a>
+      <a href="/privacy/" className="mt-2 inline-block text-xs underline text-[#567234]">Read our Privacy Policy</a>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={() => choose("granted")} className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#D5E3C8] px-3 py-2 text-xs font-semibold">Accept optional cookies</button>
         <button type="button" onClick={() => choose("denied")} className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#D5E3C8] px-3 py-2 text-xs font-semibold">Reject optional cookies</button>

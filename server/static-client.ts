@@ -26,16 +26,17 @@ export function mountStaticClient(app: Express, directory: string) {
   });
   app.get("*", (req, res, next) => {
     const seo = getPageSeo(req.originalUrl);
+    const target = new URL(seo.canonical).pathname;
     if (
       (seo.indexable || seo.appPage) &&
-      req.path !== seo.path &&
+      req.path !== target &&
       (req.path !== "/index.html" || seo.appPage)
     ) {
       if (seo.appPage) res.set("X-Robots-Tag", "noindex, follow");
       const query = req.originalUrl.includes("?")
         ? req.originalUrl.slice(req.originalUrl.indexOf("?"))
         : "";
-      res.redirect(301, seo.path + query);
+      res.redirect(301, target + query);
       return;
     }
     if (seo.appPage) {

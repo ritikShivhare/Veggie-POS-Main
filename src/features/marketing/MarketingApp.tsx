@@ -1,3 +1,4 @@
+import { publicHref } from "../../../shared/marketing-seo";
 import {updateDocumentSeo} from "./seo";
 import React, { useState, useEffect } from "react";
 import { isMarketingRoute, type MarketingRoute } from "./types";
@@ -50,7 +51,7 @@ export default function MarketingApp({
 
   const handleNavigate = (route: MarketingRoute) => {
     setCurrentRoute(route);
-    window.history.pushState({}, "", route);
+    window.history.pushState({}, "", publicHref(route));
     updateDocumentSeo();
     window.scrollTo({ top: 0, behavior: "instant" });
   };

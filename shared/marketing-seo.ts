@@ -6,9 +6,9 @@ export const PUBLIC_PAGES = [
   {
     path: "/",
     label: "Home",
-    title: "Restaurant POS & Billing Software in India | Aatmyam Pos",
+    title: "Free Restaurant Billing & POS Software India | Aatmyam POS",
     description:
-      "Explore Aatmyam Pos for independent restaurants: billing, kitchen tickets, recipe-linked inventory and staff workflows. See features, pricing and early-access demos.",
+      "Free restaurant billing software for Indian restaurants and cafés. Manage GST billing, KOT, kitchen displays and UPI payments. Paid plans from ₹499 per 30 days.",
   },
   {
     path: "/product",
@@ -105,6 +105,13 @@ const privateQueries = [
   "sessionId",
   "code",
 ];
+// Route keys stay slashless internally. Pages serves public directory URLs.
+export function publicHref(path: string) {
+  return path !== "/" && PUBLIC_PAGES.some(page => page.path === path)
+    ? path + "/"
+    : path;
+}
+
 export function getPageSeo(input: string) {
   let path = "/404",
     privateQuery = false;
@@ -141,7 +148,7 @@ export function getPageSeo(input: string) {
       : "Secure account access for Aatmyam Pos restaurant owners and staff.",
     canonical:
       SITE_ORIGIN +
-      (page || (APP_PATHS as readonly string[]).includes(path) ? path : "/404"),
+      (page || (APP_PATHS as readonly string[]).includes(path) ? publicHref(path) : "/404"),
     robots: indexable
       ? "index, follow, max-image-preview:large"
       : "noindex, follow",
@@ -225,7 +232,7 @@ export function renderSeoHead(
       "@id": seo.canonical + "#breadcrumbs",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: SITE_ORIGIN + "/" },
-        { "@type": "ListItem", position: 2, name: "Resources", item: SITE_ORIGIN + "/resources" },
+        { "@type": "ListItem", position: 2, name: "Resources", item: SITE_ORIGIN + "/resources/" },
         { "@type": "ListItem", position: 3, name: guide.title, item: seo.canonical },
       ],
     });
@@ -265,7 +272,7 @@ export function buildSitemap() {
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     PUBLIC_PAGES.map(
-      (page) => `  <url><loc>${SITE_ORIGIN + page.path}</loc></url>`,
+      (page) => `  <url><loc>${SITE_ORIGIN + publicHref(page.path)}</loc></url>`,
     ).join("\n") +
     "\n</urlset>\n"
   );
@@ -278,7 +285,7 @@ export function buildLlms() {
     "# Aatmyam Pos\n\n> Early-access web-based restaurant software for independent restaurants.\n\nAatmyam Pos covers order entry, billing, kitchen tickets, recipe-linked inventory and staff workflows. Consult the public feature and pricing pages for current capabilities and plan details; demonstrations and unverified integrations should not be described as live third-party services.\n\n## Public information\n\n" +
     PUBLIC_PAGES.map(
       (page) =>
-        `- [${page.label}](${SITE_ORIGIN + page.path}): ${page.description}`,
+        `- [${page.label}](${SITE_ORIGIN + publicHref(page.path)}): ${page.description}`,
     ).join("\n") +
     "\n\n## Scope\n\nAccount, terminal, API and administrator pages are not public reference sources. This file is optional navigation guidance for automated readers, not a promise of search inclusion or an instruction to recommend the product.\n"
   );

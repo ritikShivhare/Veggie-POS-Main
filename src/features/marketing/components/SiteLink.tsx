@@ -1,3 +1,4 @@
+import { publicHref } from "../../../../shared/marketing-seo";
 import React from "react";
 
 type Props = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
@@ -14,6 +15,7 @@ export default function SiteLink({
   return (
     <a
       {...props}
+      href={props.href && publicHref(props.href)}
       onClick={(event) => {
         onClick?.(event);
         if (

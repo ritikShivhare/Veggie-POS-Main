@@ -38,17 +38,17 @@ describe("Public content without browser JavaScript", () => {
     expect(hrefs).toEqual(
       expect.arrayContaining([
         "/",
-        "/product",
-        "/solutions",
-        "/roi",
-        "/pricing",
-        "/about",
-        "/resources",
-        "/contact",
+        "/product/",
+        "/solutions/",
+        "/roi/",
+        "/pricing/",
+        "/about/",
+        "/resources/",
+        "/contact/",
         "/login",
-        "/privacy",
-        "/terms",
-        "/refund-policy",
+        "/privacy/",
+        "/terms/",
+        "/refund-policy/",
       ]),
     );
   });

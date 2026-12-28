@@ -50,16 +50,16 @@ describe("Complete marketing content", () => {
     const doc = new JSDOM(renderMarketingPage(path)).window.document;
     expect(doc.querySelectorAll("main h1")).toHaveLength(1);
     expect(doc.querySelectorAll("main h2").length).toBeGreaterThan(1);
-    expect(doc.querySelector('main a[href="/contact"]')).not.toBeNull();
+    expect(doc.querySelector('main a[href="/contact/"]')).not.toBeNull();
     expect(getPageSeo(path).indexable).toBe(true);
-    expect(getPageSeo(path).canonical).toBe(SITE_ORIGIN + path);
+    expect(getPageSeo(path).canonical).toBe(SITE_ORIGIN + path + "/");
     const xml = new JSDOM(buildSitemap(), { contentType: "application/xml" }).window.document;
-    expect([...xml.querySelectorAll("loc")].map(node => node.textContent)).toContain(SITE_ORIGIN + path);
+    expect([...xml.querySelectorAll("loc")].map(node => node.textContent)).toContain(SITE_ORIGIN + path + "/");
   });
 
   it("gives all six resource cards native links to independently readable guides", () => {
     const doc = new JSDOM(renderMarketingPage("/resources")).window.document;
     const hrefs = [...doc.querySelectorAll("main a[href]")].map(link => link.getAttribute("href"));
-    for (const guide of guides) expect(hrefs).toContain(guide);
+    for (const guide of guides) expect(hrefs).toContain(guide + "/");
   });
 });

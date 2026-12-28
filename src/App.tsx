@@ -134,7 +134,7 @@ function AppContent() {
 
   // Active legal page state
   const [activeLegalPage, setActiveLegalPage] = useState<"terms" | "privacy" | "refund-policy" | null>(() => {
-    const path = window.location.pathname;
+    const path = window.location.pathname.replace(/\/$/, "");
     if (path === "/terms") return "terms";
     if (path === "/privacy") return "privacy";
     if (path === "/refund-policy") return "refund-policy";
@@ -143,7 +143,7 @@ function AppContent() {
 
   useEffect(() => {
     const handleLocationChange = () => {
-      const path = window.location.pathname;
+      const path = window.location.pathname.replace(/\/$/, "");
       if (path === "/terms") setActiveLegalPage("terms");
       else if (path === "/privacy") setActiveLegalPage("privacy");
       else if (path === "/refund-policy") setActiveLegalPage("refund-policy");
@@ -415,7 +415,7 @@ function AppContent() {
           }}
           onOpenLegal={(page) => {
             setActiveLegalPage(page);
-            window.history.pushState({}, "", `/${page}`);
+            window.history.pushState({}, "", `/${page}/`);
           }}
           onOpenSignup={() => {
             setShowSignup(true);

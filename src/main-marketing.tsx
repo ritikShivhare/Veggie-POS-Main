@@ -16,7 +16,7 @@ if (seo.appPage || new URLSearchParams(location.search).get("checkout") === "ret
   createRoot(document.getElementById("root")!).render(<>
     {legal ? <LegalPage page={path.slice(1) as "privacy" | "terms" | "refund-policy"} onBack={() => location.assign("/")} /> :
       <MarketingApp onOpenLogin={() => location.assign("/login")} onOpenSignup={() => location.assign("/signup")}
-        onOpenLegal={page => location.assign("/" + page)} />}
+        onOpenLegal={page => location.assign("/" + page + "/")} />}
     {!legal && <AICopilot activeTenant={{tenantId:"public", name:"Website visitor"}} currentStaff={null} />}
     <PublicWebsiteStatistics publicView />
   </>);

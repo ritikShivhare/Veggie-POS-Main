@@ -53,7 +53,7 @@ it.each([
     const ordinary = Object.keys(options).length === 0;
     expect(intercepted).toBe(ordinary);
     expect(navigate).toHaveBeenCalledTimes(ordinary ? 1 : 0);
-    expect(container.querySelector("a")?.getAttribute("href")).toBe("/pricing");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("/pricing/");
   },
 );
 it("preserves new-tab targets and download semantics", () => {

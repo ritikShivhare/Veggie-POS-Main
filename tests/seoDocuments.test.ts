@@ -22,14 +22,14 @@ describe("Public search documents", () => {
     for (const page of PUBLIC_PAGES) {
       const seo = getPageSeo(page.path);
       expect(seo.indexable).toBe(true);
-      expect(seo.canonical).toBe(SITE_ORIGIN + page.path);
+      expect(seo.canonical).toBe(SITE_ORIGIN + (page.path === "/" ? "/" : page.path + "/"));
     }
     expect(getPageSeo("/pricing/?utm_source=qa").canonical).toBe(
-      SITE_ORIGIN + "/pricing",
+      SITE_ORIGIN + "/pricing/",
     );
     expect(
       getPageSeo("https://aatmyam-marketing-preview.onrender.com/product?utm_source=whatsapp&utm_medium=message").canonical,
-    ).toBe("https://www.aatmyampos.in/product");
+    ).toBe("https://www.aatmyampos.in/product/");
   });
   it.each([
     "/login",
@@ -48,7 +48,7 @@ describe("Public search documents", () => {
     expect(seo.canonical).not.toContain("?");
   });
   it("uses valid, truthful structured data without fabricated ratings", () => {
-    const doc = new JSDOM("<head>" + renderSeoHead("/product") + "</head>")
+    const doc = new JSDOM("<head>" + renderSeoHead("/product/") + "</head>")
       .window.document;
     const data = JSON.parse(
       doc.querySelector('script[type="application/ld+json"]')!.textContent!,
@@ -63,7 +63,7 @@ describe("Public search documents", () => {
     expect(JSON.stringify(data)).not.toMatch(/aggregateRating|reviewRating/);
     expect(
       doc.querySelector('link[rel="canonical"]')?.getAttribute("href"),
-    ).toBe(SITE_ORIGIN + "/product");
+    ).toBe(SITE_ORIGIN + "/product/");
     expect(
       doc.querySelector('meta[property="og:image"]')?.getAttribute("content"),
     ).toBe(SITE_ORIGIN + "/aatmyam-logo.webp");
@@ -84,13 +84,13 @@ describe("Public search documents", () => {
       contentType: "application/xml",
     }).window.document;
     const urls = [...sitemap.querySelectorAll("loc")].map((x) => x.textContent);
-    expect(urls).toEqual(PUBLIC_PAGES.map((p) => SITE_ORIGIN + p.path));
+    expect(urls).toEqual(PUBLIC_PAGES.map((p) => SITE_ORIGIN + (p.path === "/" ? "/" : p.path + "/")));
     expect(urls.some((u) => /login|terminal|signup|api|\?/.test(u!))).toBe(
       false,
     );
     expect(buildRobots()).toContain("Sitemap: " + SITE_ORIGIN + "/sitemap.xml");
     expect(buildRobots()).not.toContain("Disallow: /login");
-    expect(buildLlms()).toContain("[Product](" + SITE_ORIGIN + "/product)");
+    expect(buildLlms()).toContain("[Product](" + SITE_ORIGIN + "/product/)");
     expect(buildLlms()).not.toMatch(/#1|guaranteed ranking|five.star/i);
   });
 });

@@ -35,7 +35,7 @@ it("waits for session restoration before offering or loading public statistics",
 });
 it("lets an anonymous visitor refuse, reopen preferences and allow statistics", async () => {
   state.isSessionBootstrapComplete = true; await render();
-  expect(host.textContent).toContain("Cookies & privacy"); expect(host.querySelector('a[href="/privacy"]')).not.toBeNull();
+  expect(host.textContent).toContain("Cookies & privacy"); expect(host.querySelector('a[href="/privacy/"]')).not.toBeNull();
   await click("Reject optional cookies"); expect(localStorage.getItem(ANALYTICS_CONSENT_KEY)).toBe("denied");
   expect(document.querySelector("#aatmyam-website-google-tag")).toBeNull();
   await click("Cookie settings"); await click("Accept optional cookies");
