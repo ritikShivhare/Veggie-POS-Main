@@ -1,3 +1,4 @@
+import PlanSummary from "../components/PlanSummary";
 import SiteLink from "../components/SiteLink";
 import React, { useState } from "react";
 import { MarketingRoute } from "../types";
@@ -99,9 +100,10 @@ export default function HomePage({ onNavigate }: HomePageProps) {
 
               {/* Editorial Subhead */}
               <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed max-w-2xl">
-                Start free with GST billing, kitchen tickets and UPI payments. Paid plans start at ₹499 per 30 days.
+                Start free with GST billing, kitchen tickets and UPI payments.
                 Aatmyam Pos currently supports one outlet per restaurant and is available in early access.
               </p>
+            <PlanSummary onNavigate={onNavigate} />
 
               {/* Action Buttons & Assurance */}
               <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
