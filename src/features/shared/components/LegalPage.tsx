@@ -62,6 +62,10 @@ export default function LegalPage({ page, onBack }: LegalPageProps) {
         </div>
 
         {/* Document Body */}
+            <address className="my-4 px-4 py-3 text-sm not-italic rounded-xl bg-[#EDF2E7] text-[#25331E]">
+              <strong className="block">Operated by Ritik Shivhare</strong>
+              <a href="/contact/" className="underline underline-offset-4">Contact Aatmyam POS</a>
+            </address>
         <div className="p-8 sm:p-12 prose prose-slate max-w-none text-slate-650 leading-relaxed text-sm space-y-8">
           <div className="text-xs text-slate-400 font-mono flex items-center justify-between pb-4 border-b border-slate-100">
             <span>Updated: {page === "privacy" ? "November 28, 2026" : "November 12, 2026"}</span>
