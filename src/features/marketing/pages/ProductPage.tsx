@@ -1,3 +1,4 @@
+import PlanSummary from "../components/PlanSummary";
 import SiteLink from "../components/SiteLink";
 import React, { useState } from "react";
 import { MarketingRoute } from "../types";
@@ -175,6 +176,7 @@ export default function ProductPage({ onNavigate }: ProductPageProps) {
             <p className="text-base sm:text-lg text-[#A6AEA0] leading-relaxed">
               See how your team can take orders, follow kitchen progress, check stock and use the right screens for each job.
             </p>
+            <PlanSummary onNavigate={onNavigate} />
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <SiteLink
                 href="/contact" onNavigate={() => onNavigate("/contact")}
