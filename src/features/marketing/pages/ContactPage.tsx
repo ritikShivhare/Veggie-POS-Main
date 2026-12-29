@@ -174,6 +174,10 @@ export default function ContactPage({ onNavigate }: ContactPageProps) {
               Book a 15-minute <br />
               <span className="text-[#6E8F45] italic">live walkthrough.</span>
             </h1>
+            <address className="my-4 px-4 py-3 text-sm not-italic rounded-xl bg-[#EDF2E7] text-[#25331E]">
+              <strong className="block">Operated by Ritik Shivhare</strong>
+
+            </address>
             <p className="text-base sm:text-lg text-[#5A6056] leading-relaxed">
               Request a walkthrough of the current order, kitchen, inventory and staff workflows. Bring your menu and device requirements so we can discuss the early-access setup for one outlet.
             </p>

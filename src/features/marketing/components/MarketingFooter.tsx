@@ -61,6 +61,10 @@ export default function MarketingFooter({
           {/* Brand & Manifesto Column */}
           <div className="col-span-2 space-y-4">
             <BrandLogo dark />
+            <div className="space-y-1 border-l-2 border-[#94B56A] pl-3 text-sm">
+              <p className="font-semibold">Operated by Ritik Shivhare</p>
+              <a href="/contact/" className="underline underline-offset-4">Contact Aatmyam POS</a>
+            </div>
             <p className="text-xs text-[#A6AEA0] leading-relaxed max-w-sm">
               Early-access software for independent restaurants. Book a demo to see how your team can take orders, prepare bills, follow kitchen progress and check stock.
             </p>
@@ -209,7 +213,7 @@ export default function MarketingFooter({
                   onNavigate={() => onOpenLegal("terms")}
                   className="text-[#A6AEA0] hover:text-[#FBF9F5] transition cursor-pointer"
                 >
-                  Terms of Service
+                  Terms &amp; Conditions
                 </SiteLink>
               </li>
               <li>
